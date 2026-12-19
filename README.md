@@ -19,13 +19,13 @@ loopback, and exposes Prometheus text-format metrics on `:9101/metrics`.
 
 ## Configuration
 
-| Flag        | Default                 | Meaning                                                                                                                                                           |
-|-------------|-------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `--listen`  | `0.0.0.0:9101`          | address for `GET /metrics`                                                                                                                                        |
-| `--omlx`    | `http://127.0.0.1:8000` | oMLX base URL — **must be loopback**                                                                                                                              |
-| `--window`  | `90d`                   | usage range polled (`24h`, `7d`, `90d`); grammar `digits` + `m/h/d/w`; `today` is reserved (the `range=today` scrape owns that label); becomes the `window` label |
-| `--timeout` | `10s`                   | per-scrape upstream fetch timeout                                                                                                                                 |
-| `--dump`    | —                       | print raw pretty JSON for `usage\|today\|stats\|activity\|status\|device-info` and exit                                                                           |
+| Flag | Default | Meaning |
+| --- | --- | --- |
+| `--listen` | `0.0.0.0:9101` | address for `GET /metrics` |
+| `--omlx` | `http://127.0.0.1:8000` | oMLX base URL — **must be loopback** |
+| `--window` | `90d` | usage range polled (`24h`, `7d`, `90d`); grammar `digits` + `m/h/d/w`; `today` is reserved (the `range=today` scrape owns that label); becomes the `window` label |
+| `--timeout` | `10s` | per-scrape upstream fetch timeout |
+| `--dump` | — | print raw pretty JSON for `usage\|today\|stats\|activity\|status\|device-info` and exit |
 
 Key: env `OMLX_ADMIN_KEY`, or env `OMLX_ADMIN_KEY_FILE` pointing at a file (chmod 600)
 whose trimmed contents are the bare key. If both are set, `OMLX_ADMIN_KEY` wins when
@@ -46,18 +46,18 @@ newline, and tab are escaped, CR is dropped — per the exposition format); labe
 `window` is `today` for the `range=today` response and the `--window` value for the
 other.
 
-| Metric                               | Labels                                                                      | Notes                                                                           |
-|--------------------------------------|-----------------------------------------------------------------------------|---------------------------------------------------------------------------------|
-| `omlx_collector_build_info`          | `build`                                                                     | always 1; build = git short SHA at deploy time                                  |
-| `omlx_target_up`                     | `target` = `usage-window` \| `usage-today` \| `stats-alltime` \| `activity` | 1 only on HTTP 200 **and** parseable JSON                                       |
-| `omlx_usage_history_enabled`         | —                                                                           | from the usage response's `enabled`                                             |
-| `omlx_usage_window_tokens`           | `model`, `kind` = `prompt`\|`completion`\|`cached`, `window`                | `prompt_tokens` **includes** `cached_tokens` (cached is a subset, not additive) |
-| `omlx_usage_window_requests`         | `model`, `window`                                                           |                                                                                 |
-| `omlx_usage_window_timed_requests`   | `model`, `window`                                                           | requests with timing data                                                       |
-| `omlx_usage_window_seconds`          | `model`, `kind` = `prefill`\|`generation`\|`request`, `window`              | omitted for null speed fields                                                   |
-| `omlx_usage_window_cache_efficiency` | `model`, `window`                                                           | `cached/prompt`; omitted when null                                              |
-| `omlx_usage_window_generation_tps`   | `model`, `window`                                                           | `sum(output)/sum(generation seconds)`; omitted when null                        |
-| `omlx_usage_window_prefill_tps`      | `model`, `window`                                                           | omitted when null                                                               |
+| Metric | Labels | Notes |
+| --- | --- | --- |
+| `omlx_collector_build_info` | `build` | always 1; build = git short SHA at deploy time |
+| `omlx_target_up` | `target` = `usage-window` \| `usage-today` \| `stats-alltime` \| `activity` | 1 only on HTTP 200 **and** parseable JSON |
+| `omlx_usage_history_enabled` | — | from the usage response's `enabled` |
+| `omlx_usage_window_tokens` | `model`, `kind` = `prompt`\|`completion`\|`cached`, `window` | `prompt_tokens` **includes** `cached_tokens` (cached is a subset, not additive) |
+| `omlx_usage_window_requests` | `model`, `window` | |
+| `omlx_usage_window_timed_requests` | `model`, `window` | requests with timing data |
+| `omlx_usage_window_seconds` | `model`, `kind` = `prefill`\|`generation`\|`request`, `window` | omitted for null speed fields |
+| `omlx_usage_window_cache_efficiency` | `model`, `window` | `cached/prompt`; omitted when null |
+| `omlx_usage_window_generation_tps` | `model`, `window` | `sum(output)/sum(generation seconds)`; omitted when null |
+| `omlx_usage_window_prefill_tps` | `model`, `window` | omitted when null |
 
 Null (or absent) upstream speed fields mean **the series is omitted**, not zero.
 
@@ -150,7 +150,9 @@ launchctl bootout gui/$(id -u)/com.local-llm.omlx-exporter
 rm ~/Library/LaunchAgents/com.local-llm.omlx-exporter.plist ~/.local/bin/omlx-exporter
 ```
 
-### Prometheus scrape config```yaml
+### Prometheus scrape config
+
+```yaml
 scrape_configs:
   - job_name: omlx
     scrape_timeout: 15s   # > exporter --timeout (10s) so a degraded upstream shows as omlx_target_up=0, not a scrape timeout

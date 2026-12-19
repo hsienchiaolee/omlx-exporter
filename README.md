@@ -152,9 +152,7 @@ launchctl bootout gui/$(id -u)/com.local-llm.omlx-exporter
 rm ~/Library/LaunchAgents/com.local-llm.omlx-exporter.plist ~/.local/bin/omlx-exporter
 ```
 
-### Prometheus scrape config
-
-```yaml
+### Prometheus scrape config```yaml
 scrape_configs:
   - job_name: omlx
     scrape_timeout: 15s   # > exporter --timeout (10s) so a degraded upstream shows as omlx_target_up=0, not a scrape timeout
@@ -177,6 +175,22 @@ omlx_usage_window_tokens{model="llama-3.1-70b",kind="cached",window="today"} 300
 omlx_usage_window_seconds{model="llama-3.1-70b",kind="generation",window="today"} 610.25
 omlx_usage_window_generation_tps{model="llama-3.1-70b",window="today"} 16.386
 # gpt-oss-20b has null speed fields upstream -> no seconds/tps/efficiency series
+```
+
+## Releases
+
+CI (`.github/workflows/ci.yml`) runs the full gate — gofmt, vet, race-enabled unit
+tests, build, and the loopback smoke test — on every push, PR, and `v*` tag (so
+release candidates are tested). On any published GitHub release, including
+prereleases, `.github/workflows/release.yml` builds macOS binaries for arm64 and
+amd64 (build stamp = commit SHA) and uploads
+`omlx-exporter_<tag>_darwin_<arch>.tar.gz` + `.sha256` assets to the release.
+
+Cut a release by pushing a tag and publishing it, e.g.:
+
+```sh
+git tag v0.1.0-rc1 && git push origin v0.1.0-rc1
+gh release create v0.1.0-rc1 --prerelease --generate-notes
 ```
 
 ## License

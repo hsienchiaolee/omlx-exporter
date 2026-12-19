@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -269,10 +270,13 @@ func TestRenderDegradedTargets(t *testing.T) {
 }
 
 func TestScrapeAllUp(t *testing.T) {
+	var mu sync.Mutex
 	var auths []string
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
 		auths = append(auths, r.Header.Get("Authorization"))
+		mu.Unlock()
 		fmt.Fprintf(w, `{"enabled":true,"range":"x","totals":{},"models":{}}`)
 	})
 	srv := httptest.NewServer(mux)
@@ -328,6 +332,29 @@ func TestScrapeRejectsOffLoopbackRedirect(t *testing.T) {
 					res.target, res.ok, res.status)
 			}
 		}
+	}
+}
+
+func TestServeMethodAndPaths(t *testing.T) {
+	c := config{base: "http://127.0.0.1:1", window: "90d", timeout: time.Second}
+	srv := httptest.NewServer(serve(c, "k"))
+	defer srv.Close()
+
+	resp, err := http.Post(srv.URL+"/metrics", "text/plain", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusMethodNotAllowed {
+		t.Errorf("POST /metrics: got %d, want 405", resp.StatusCode)
+	}
+	resp, err = http.Get(srv.URL + "/nope")
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusNotFound {
+		t.Errorf("GET /nope: got %d, want 404", resp.StatusCode)
 	}
 }
 

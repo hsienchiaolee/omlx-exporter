@@ -4,8 +4,6 @@ A small single-binary Prometheus exporter for [oMLX](https://github.com/jundot/o
 local LLM server on Apple Silicon. It runs next to oMLX, polls oMLX's admin API over
 loopback, and exposes Prometheus text-format metrics on `:9101/metrics`.
 
-Go 1.22+, standard library only — no third-party dependencies.
-
 ## Security posture
 
 - **The main API key is required for `/admin/api/*`** (subkeys get 401). It is read from

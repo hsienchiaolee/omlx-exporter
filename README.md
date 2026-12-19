@@ -1,19 +1,10 @@
 # omlx-exporter
 
 A small single-binary Prometheus exporter for [oMLX](https://github.com/jundot/omlx), a
-local LLM server on Apple Silicon. It runs on the Mac Studio next to oMLX, polls oMLX's
-admin API over loopback, and exposes Prometheus text-format metrics on `:9101/metrics`
-for a Prometheus on the homelab network to scrape.
+local LLM server on Apple Silicon. It runs next to oMLX, polls oMLX's admin API over
+loopback, and exposes Prometheus text-format metrics on `:9101/metrics`.
 
 Go 1.22+, standard library only — no third-party dependencies.
-
-## Why a separate exporter
-
-oMLX's admin API (`/admin/api/*`) is a pull-based JSON API authenticated with the
-**main API key**. Prometheus can't speak that protocol (bearer auth + JSON parsing), and
-the main key must never be handed to a remote Prometheus. This exporter sits next to
-oMLX, holds the key locally, and translates the admin API into a plain, unauthenticated
-`GET /metrics` on the LAN.
 
 ## Security posture
 
@@ -28,23 +19,15 @@ oMLX, holds the key locally, and translates the admin API into a plain, unauthen
 - Non-`/metrics` paths return 404. Fetch errors are logged to stderr (key redacted by
   construction — it is never interpolated into error messages).
 
-### Ports
-
-| Service | Port | Bind |
-| --- | --- | --- |
-| oMLX | 8000 | 127.0.0.1 (loopback) |
-| macmon exporter | 9090 | LAN |
-| **this exporter** | **9101** | `0.0.0.0` (LAN/VPN) by default |
-
 ## Configuration
 
-| Flag | Default | Meaning |
-| --- | --- | --- |
-| `--listen` | `0.0.0.0:9101` | address for `GET /metrics` |
-| `--omlx` | `http://127.0.0.1:8000` | oMLX base URL — **must be loopback** |
-| `--window` | `90d` | usage range polled (`24h`, `7d`, `90d`); grammar `digits` + `m/h/d/w`; `today` is reserved (the `range=today` scrape owns that label); becomes the `window` label |
-| `--timeout` | `10s` | per-scrape upstream fetch timeout |
-| `--dump` | — | print raw pretty JSON for `usage\|today\|stats\|activity\|status\|device-info` and exit |
+| Flag        | Default                 | Meaning                                                                                                                                                           |
+|-------------|-------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `--listen`  | `0.0.0.0:9101`          | address for `GET /metrics`                                                                                                                                        |
+| `--omlx`    | `http://127.0.0.1:8000` | oMLX base URL — **must be loopback**                                                                                                                              |
+| `--window`  | `90d`                   | usage range polled (`24h`, `7d`, `90d`); grammar `digits` + `m/h/d/w`; `today` is reserved (the `range=today` scrape owns that label); becomes the `window` label |
+| `--timeout` | `10s`                   | per-scrape upstream fetch timeout                                                                                                                                 |
+| `--dump`    | —                       | print raw pretty JSON for `usage\|today\|stats\|activity\|status\|device-info` and exit                                                                           |
 
 Key: env `OMLX_ADMIN_KEY`, or env `OMLX_ADMIN_KEY_FILE` pointing at a file (chmod 600)
 whose trimmed contents are the bare key. If both are set, `OMLX_ADMIN_KEY` wins when
@@ -65,18 +48,18 @@ newline, and tab are escaped, CR is dropped — per the exposition format); labe
 `window` is `today` for the `range=today` response and the `--window` value for the
 other.
 
-| Metric | Labels | Notes |
-| --- | --- | --- |
-| `omlx_collector_build_info` | `build` | always 1; build = git short SHA at deploy time |
-| `omlx_target_up` | `target` = `usage-window` \| `usage-today` \| `stats-alltime` \| `activity` | 1 only on HTTP 200 **and** parseable JSON |
-| `omlx_usage_history_enabled` | — | from the usage response's `enabled` |
-| `omlx_usage_window_tokens` | `model`, `kind` = `prompt`\|`completion`\|`cached`, `window` | `prompt_tokens` **includes** `cached_tokens` (cached is a subset, not additive) |
-| `omlx_usage_window_requests` | `model`, `window` | |
-| `omlx_usage_window_timed_requests` | `model`, `window` | requests with timing data |
-| `omlx_usage_window_seconds` | `model`, `kind` = `prefill`\|`generation`\|`request`, `window` | omitted for null speed fields |
-| `omlx_usage_window_cache_efficiency` | `model`, `window` | `cached/prompt`; omitted when null |
-| `omlx_usage_window_generation_tps` | `model`, `window` | `sum(output)/sum(generation seconds)`; omitted when null |
-| `omlx_usage_window_prefill_tps` | `model`, `window` | omitted when null |
+| Metric                               | Labels                                                                      | Notes                                                                           |
+|--------------------------------------|-----------------------------------------------------------------------------|---------------------------------------------------------------------------------|
+| `omlx_collector_build_info`          | `build`                                                                     | always 1; build = git short SHA at deploy time                                  |
+| `omlx_target_up`                     | `target` = `usage-window` \| `usage-today` \| `stats-alltime` \| `activity` | 1 only on HTTP 200 **and** parseable JSON                                       |
+| `omlx_usage_history_enabled`         | —                                                                           | from the usage response's `enabled`                                             |
+| `omlx_usage_window_tokens`           | `model`, `kind` = `prompt`\|`completion`\|`cached`, `window`                | `prompt_tokens` **includes** `cached_tokens` (cached is a subset, not additive) |
+| `omlx_usage_window_requests`         | `model`, `window`                                                           |                                                                                 |
+| `omlx_usage_window_timed_requests`   | `model`, `window`                                                           | requests with timing data                                                       |
+| `omlx_usage_window_seconds`          | `model`, `kind` = `prefill`\|`generation`\|`request`, `window`              | omitted for null speed fields                                                   |
+| `omlx_usage_window_cache_efficiency` | `model`, `window`                                                           | `cached/prompt`; omitted when null                                              |
+| `omlx_usage_window_generation_tps`   | `model`, `window`                                                           | `sum(output)/sum(generation seconds)`; omitted when null                        |
+| `omlx_usage_window_prefill_tps`      | `model`, `window`                                                           | omitted when null                                                               |
 
 Null (or absent) upstream speed fields mean **the series is omitted**, not zero.
 
@@ -99,7 +82,7 @@ marked block, `TODO(pinned-cumulative-mapping)` in `main.go` (find it with
 `rg pinned-cumulative-mapping`), where the pinned mapping
 `stats?scope=alltime -> monotonic *_total counters` will go.
 
-Workflow, run on the Studio against the deployed build:
+Workflow, run on the deployment host against the deployed build:
 
 ```sh
 set -a; . ~/.omlx/collector.env; set +a
@@ -118,50 +101,20 @@ fields, implement the mapping in the TODO block, add the pinned shape to
 
 ```sh
 gofmt -l . && go vet ./... && go test ./... && go build -o omlx-exporter .
-```
-
-### Unit tests
-
-`main_test.go` uses `net/http/httptest` (stdlib) against a loopback mock server: label
-escaping, validator gates, key resolution, scrape/target semantics, off-loopback
-redirect refusal, body cap, and a golden text-format-0.0.4 body pinned against a raw
-JSON fixture. The fixture bodies are raw string literals, deliberately not built from
-the exporter's Go types. (`UPDATE_GOLDEN=gold.txt go test -run TestRenderGolden`
-regenerates the golden after intentional exposition changes.)
-
-### Mock + smoke test (loopback only, no network)
-
-`test/mock/main.go` is a Go mock of the admin API on `127.0.0.1:18000` (key:
-`test-admin-key`) serving the documented usage shapes — including a model with **null
-speed fields** (`gpt-oss-20b`) and a model ID containing **quotes and a slash**
-(`qwen3-32b "special"/slash`) — plus placeholder bodies for the undocumented endpoints.
-`MOCK_PORT` and `MOCK_EMPTY_MODELS=1` adjust it for edge-case runs.
-
-`test/smoke.sh` builds, starts the mock and the exporter
-(`--omlx http://127.0.0.1:18000 --listen 127.0.0.1:19101`), then verifies every
-expectation and exits non-zero on any failure:
-
-```sh
 ./test/smoke.sh
 ```
 
-Expected output: sections `== build ==`, `== start mock + exporter ==`,
-`== verify /metrics ==`, `== guardrails ==`, `== empty model map exposition ==`,
-`== --dump ==`, `== promtool (optional) ==`; every check line prefixed `ok:` (a `skip:`
-line appears when promtool isn't installed), and the final line `SMOKE TEST PASSED`.
-Checks cover: per-family series across both windows and all kinds; null-field
-omission; label escaping and round-trip of the quoted/slash model ID; absence of
-`*_total` names and of the admin key; 404 and 401 handling (all `target_up=0`, key
-never logged); the guardrails (non-loopback `--omlx`, userinfo, reserved/bad
-`--window`, bad `--dump`); empty model-map exposition; all six `--dump` modes as valid
-JSON, with `usage`/`today` echoing the expected `range`. Failures print `FAIL: <desc>`
-with the offending pattern to stderr and exit non-zero; startup failures also dump the
-exporter/mock log tail.
+`go test ./...` runs the unit tier (`main_test.go`); after intentional exposition
+changes, regenerate the golden body with
+`UPDATE_GOLDEN=gold.txt go test -run TestRenderGolden`.
 
-If the Prometheus tooling is installed, the smoke test automatically pipes the body
-through `promtool check metrics`.
+`test/smoke.sh` runs the compiled exporter against a Go mock of the admin API
+(loopback only, no network) and exits non-zero on any failure. Success contract: every
+check line prefixed `ok:` (a `skip:` line appears when promtool isn't installed) and a
+final `SMOKE TEST PASSED`; failures print `FAIL: <desc>` with the offending pattern.
+If promtool is installed, the exposition is piped through `promtool check metrics`.
 
-## Deploy (on the Mac Studio, from a clone of this repo)
+## Deploy (on macOS, from a clone of this repo)
 
 Requires `go` on PATH, and run from a git clone (the build stamp uses `git rev-parse`).
 The operator first creates the secret file (the key never enters git):
@@ -199,14 +152,14 @@ launchctl bootout gui/$(id -u)/com.local-llm.omlx-exporter
 rm ~/Library/LaunchAgents/com.local-llm.omlx-exporter.plist ~/.local/bin/omlx-exporter
 ```
 
-### Prometheus scrape config (homelab machine)
+### Prometheus scrape config
 
 ```yaml
 scrape_configs:
   - job_name: omlx
     scrape_timeout: 15s   # > exporter --timeout (10s) so a degraded upstream shows as omlx_target_up=0, not a scrape timeout
     static_configs:
-      - targets: ["studio.local:9101"]   # whatever name routes to the Studio's LAN/VPN address
+      - targets: ["mac-host.local:9101"]   # the exporter host's LAN/VPN address
 ```
 
 ## Sample `/metrics` (against the mock)
@@ -226,18 +179,6 @@ omlx_usage_window_generation_tps{model="llama-3.1-70b",window="today"} 16.386
 # gpt-oss-20b has null speed fields upstream -> no seconds/tps/efficiency series
 ```
 
-## Repository layout
-
-```
-main.go             exporter (single file, stdlib only)
-main_test.go        unit tests (httptest; golden exposition body)
-go.mod
-test/mock/main.go   Go mock of the admin API on 127.0.0.1:18000
-test/jsoncheck/main.go  tiny JSON validator used by the smoke test
-test/smoke.sh       build + loopback smoke test
-scripts/deploy.sh   Studio deploy: build, LaunchAgent, verify (--dry-run supported)
-```
-
 ## License
 
-MIT (project owner's choice; add a LICENSE file before publishing).
+MIT — see [LICENSE](LICENSE).

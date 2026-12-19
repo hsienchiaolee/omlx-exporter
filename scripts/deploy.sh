@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Deploy omlx-exporter ON the Mac Studio (from a clone of this repo):
+# Deploy omlx-exporter on the macOS host (from a clone of this repo):
 # build -> ~/.local/bin/omlx-exporter, install the com.local-llm.omlx-exporter
 # LaunchAgent, verify scrapeability on 127.0.0.1:9101.
 #

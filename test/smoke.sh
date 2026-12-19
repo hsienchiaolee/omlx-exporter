@@ -39,7 +39,7 @@ echo "== build =="
 gofmt -l .
 test -z "$(gofmt -l .)" || { echo "FAIL: gofmt -l reported files" >&2; exit 1; }
 go vet ./...
-go test ./...
+go test -race ./...
 go build -o "$TMP/omlx-exporter" .
 go build -o "$TMP/mock-omlx" ./test/mock
 go build -o "$TMP/jsoncheck" ./test/jsoncheck
@@ -64,7 +64,10 @@ fetch_metrics() {
   done
   return 1
 }
-fetch_metrics "$LISTEN" "$METRICS" || { echo "FAIL: no /metrics output" >&2; cat "$TMP/exporter.log" >&2; exit 1; }
+need_metrics() { # listen, outfile, exporter-log: fetch with diagnostics
+  fetch_metrics "$1" "$2" || { echo "FAIL: /metrics never answered on $1" >&2; tail -n 20 "$3" >&2; exit 1; }
+}
+need_metrics "$LISTEN" "$METRICS" "$TMP/exporter.log"
 
 echo "== verify /metrics =="
 expect "$METRICS" "build info present"              '^omlx_collector_build_info\{build="[^"]*"\} 1$'
@@ -83,6 +86,7 @@ for w in today 90d; do
   for k in prefill generation; do
     expect "$METRICS" "seconds kind=$k window=$w (timed model)" "omlx_usage_window_seconds\{model=\"llama-3.1-70b\",kind=\"$k\",window=\"$w\"\}"
   done
+  expect "$METRICS" "seconds kind=request window=$w (timed model)" 'omlx_usage_window_seconds\{model="llama-3.1-70b",kind="request",window="'"$w"'"\}'
   expect "$METRICS" "requests window=$w"        "omlx_usage_window_requests\{model=\"llama-3.1-70b\",window=\"$w\"\} 40$"
   expect "$METRICS" "timed_requests window=$w"  "omlx_usage_window_timed_requests\{model=\"llama-3.1-70b\",window=\"$w\"\} 38$"
   expect "$METRICS" "cache_efficiency window=$w" "omlx_usage_window_cache_efficiency\{model=\"llama-3.1-70b\",window=\"$w\"\} 0.4286$"
@@ -115,13 +119,13 @@ test "$code" = 404 && echo "ok: non-/metrics returns 404" || { echo "FAIL: /nope
 # 401 path: exporter pointed at mock with the wrong key -> all targets 0.
 stop "$EXP_PID"; EXP_PID=""
 OMLX_ADMIN_KEY=wrong-key "$TMP/omlx-exporter" --omlx "$MOCK" --listen "$LISTEN" >"$TMP/exporter2.log" 2>&1 & EXP_PID=$!
-fetch_metrics "$LISTEN" "$TMP/metrics401.txt"
+fetch_metrics "$LISTEN" "$TMP/metrics401.txt" || { echo "FAIL: /metrics never answered (401 run)" >&2; tail -n 20 "$TMP/exporter2.log" >&2; exit 1; }
 expect "$TMP/metrics401.txt" "401 -> all target_up=0" '^omlx_target_up\{target="usage-window"\} 0$'
 expect "$TMP/exporter2.log" "401 logged to stderr"   'HTTP 401'
 refute "$TMP/exporter2.log" "key not logged on 401" "$MOCK_KEY"
 stop "$EXP_PID"; EXP_PID=""
 OMLX_ADMIN_KEY="$MOCK_KEY" "$TMP/omlx-exporter" --omlx "$MOCK" --listen "$LISTEN" >"$TMP/exporter.log" 2>&1 & EXP_PID=$!
-fetch_metrics "$LISTEN" "$METRICS"
+need_metrics "$LISTEN" "$METRICS" "$TMP/exporter.log"
 
 echo "== guardrails =="
 # These must all exit non-zero with the stated reason on stderr.
@@ -142,7 +146,7 @@ echo "== empty model map exposition =="
 MOCK_PORT=18001 MOCK_EMPTY_MODELS=1 "$TMP/mock-omlx" >"$TMP/mock-empty.log" 2>&1 & MOCK2_PID=$!
 wait_mock 18001 "$TMP/mock-empty.log"
 OMLX_ADMIN_KEY="$MOCK_KEY" "$TMP/omlx-exporter" --omlx http://127.0.0.1:18001 --listen 127.0.0.1:19102 >"$TMP/exporter-empty.log" 2>&1 & EXP2_PID=$!
-fetch_metrics 127.0.0.1:19102 "$TMP/metrics-empty.txt"
+need_metrics 127.0.0.1:19102 "$TMP/metrics-empty.txt" "$TMP/exporter-empty.log"
 expect "$TMP/metrics-empty.txt" "empty models: targets up"  '^omlx_target_up\{target="usage-window"\} 1$'
 expect "$TMP/metrics-empty.txt" "empty models: family headers present" '^# TYPE omlx_usage_window_requests gauge$'
 refute "$TMP/metrics-empty.txt" "empty models: no model series" 'omlx_usage_window_(requests|tokens|seconds)\{'
@@ -152,8 +156,11 @@ echo "== --dump =="
 for d in usage today stats activity status device-info; do
   out="$TMP/dump-$d.json"
   "$TMP/omlx-exporter" --omlx "$MOCK" --dump "$d" >"$out"
-  "$TMP/jsoncheck" "$out" && echo "ok: --dump $d is pretty JSON"
+  "$TMP/jsoncheck" "$out" && echo "ok: --dump $d is valid JSON"
 done
+# --dump usage must forward --window (the mock echoes range).
+expect "$TMP/dump-usage.json" "usage dump echoes range=90d" '"range": "90d"'
+expect "$TMP/dump-today.json" "today dump echoes range=today" '"range": "today"'
 
 echo "== promtool (optional) =="
 if command -v promtool >/dev/null 2>&1; then

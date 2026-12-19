@@ -145,15 +145,18 @@ expectation and exits non-zero on any failure:
 ./test/smoke.sh
 ```
 
-Expected output: sections `== build ==`, `== verify /metrics ==`, `== guardrails ==`,
-`== empty model map exposition ==`, `== --dump ==`, `== promtool (optional) ==`, every
-line prefixed `ok:`, and the final line `SMOKE TEST PASSED`. Checks cover: per-family
-series across both windows and all kinds; null-field omission; label escaping and
-round-trip of the quoted/slash model ID; absence of `*_total` names and of the admin
-key; 404 and 401 handling (all `target_up=0`, key never logged); the guardrails
-(non-loopback `--omlx`, userinfo, reserved/bad `--window`, bad `--dump`); empty
-model-map exposition; all six `--dump` modes as pretty JSON. Failures print `FAIL:` to
-stderr and exit non-zero.
+Expected output: sections `== build ==`, `== start mock + exporter ==`,
+`== verify /metrics ==`, `== guardrails ==`, `== empty model map exposition ==`,
+`== --dump ==`, `== promtool (optional) ==`; every check line prefixed `ok:` (a `skip:`
+line appears when promtool isn't installed), and the final line `SMOKE TEST PASSED`.
+Checks cover: per-family series across both windows and all kinds; null-field
+omission; label escaping and round-trip of the quoted/slash model ID; absence of
+`*_total` names and of the admin key; 404 and 401 handling (all `target_up=0`, key
+never logged); the guardrails (non-loopback `--omlx`, userinfo, reserved/bad
+`--window`, bad `--dump`); empty model-map exposition; all six `--dump` modes as valid
+JSON, with `usage`/`today` echoing the expected `range`. Failures print `FAIL: <desc>`
+with the offending pattern to stderr and exit non-zero; startup failures also dump the
+exporter/mock log tail.
 
 If the Prometheus tooling is installed, the smoke test automatically pipes the body
 through `promtool check metrics`.

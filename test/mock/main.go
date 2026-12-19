@@ -80,7 +80,7 @@ func usageHandler(w http.ResponseWriter, r *http.Request) {
 		rng = "today"
 	}
 	models := modelsJSON
-	if os.Getenv("MOCK_EMPTY_MODELS") != "" {
+	if os.Getenv("MOCK_EMPTY_MODELS") == "1" {
 		models = "{}"
 	}
 	writeJSON(w, http.StatusOK, fmt.Sprintf(usageFmt, rng, models))

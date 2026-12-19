@@ -112,38 +112,46 @@ check line prefixed `ok:` (a `skip:` line appears when promtool isn't installed)
 final `SMOKE TEST PASSED`; failures print `FAIL: <desc>` with the offending pattern.
 If promtool is installed, the exposition is piped through `promtool check metrics`.
 
-## Deploy (on macOS, from a clone of this repo)
+## Install (macOS, from a release)
 
-Requires `go` on PATH, and run from a git clone (the build stamp uses `git rev-parse`).
-The operator first creates the secret file (the key never enters git):
+One-time: create the secret file (the key never enters git):
 
 ```sh
 mkdir -p ~/.omlx && umask 077
 printf 'OMLX_ADMIN_KEY=%q\n' '<main-api-key>' > ~/.omlx/collector.env
 ```
 
-Then:
+Then install from the latest GitHub release (needs the `gh` CLI logged in, since
+the repo is private):
 
 ```sh
-./scripts/deploy.sh --dry-run   # prints everything it would do, changes nothing
-./scripts/deploy.sh             # install
+d=$(mktemp -d)
+for f in common.sh install.sh; do
+  gh api -H 'Accept: application/vnd.github.raw' \
+    "repos/hsienchiaolee/omlx-exporter/contents/scripts/$f" >"$d/$f"
+done
+bash "$d/install.sh" --dry-run   # preview; drop --dry-run to install
 ```
 
-`deploy.sh`:
+`install.sh` picks the darwin binary for this Mac's arch, verifies the release's
+SHA-256, installs to `~/.local/bin/omlx-exporter`, sets up the LaunchAgent, and
+confirms `127.0.0.1:9101/metrics` answers. Re-run the same command to upgrade.
+Add `--version v0.1.0` to pin a tag.
 
-1. Refuses to install unless `~/.omlx/collector.env` exists, is mode **600**, and
-   defines `OMLX_ADMIN_KEY`.
-2. Builds to `~/.local/bin/omlx-exporter` with
-   `-ldflags "-X main.build=$(git rev-parse --short HEAD)"`, appending `-dirty` when
-   the tree has uncommitted changes.
-3. Writes the LaunchAgent `~/Library/LaunchAgents/com.local-llm.omlx-exporter.plist`:
-   `KeepAlive`, stdout/stderr appended to `~/Library/Logs/omlx-exporter.log`, program:
-   `/bin/zsh -c 'set -a; . "$HOME/.omlx/collector.env"; set +a; exec "$HOME/.local/bin/omlx-exporter"'`
-   (env file loaded inside zsh, so the key never appears in process args), then
-   `launchctl bootout`/`bootstrap`/`kickstart`.
-4. Bootstraps, waits, then curls `127.0.0.1:9101/metrics` and prints the first lines.
+## Deploy from a clone (development)
 
-Uninstall:
+For testing unreleased changes on the host: `./scripts/deploy.sh [--dry-run]`
+builds the working tree (requires `go` on PATH, run from a git clone; build stamp
+= git short SHA, `-dirty` when uncommitted), then runs the same install/launch
+plumbing as `install.sh` (shared in `scripts/common.sh`): secret gate
+(`~/.omlx/collector.env` must exist, mode 600, define `OMLX_ADMIN_KEY`), binary to
+`~/.local/bin`, LaunchAgent `~/Library/LaunchAgents/com.local-llm.omlx-exporter.plist`
+(`KeepAlive`, logs appended to `~/Library/Logs/omlx-exporter.log`, program
+`/bin/zsh -c 'set -a; . "$HOME/.omlx/collector.env"; set +a; exec "$HOME/.local/bin/omlx-exporter"'`
+— env loaded inside zsh so the key never enters process args),
+`launchctl bootout`/`bootstrap`/`kickstart`, then a scrape check.
+
+Uninstall (both paths):
 
 ```sh
 launchctl bootout gui/$(id -u)/com.local-llm.omlx-exporter

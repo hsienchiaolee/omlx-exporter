@@ -55,6 +55,17 @@ const usageFmt = `{"enabled":true,"range":%q,"totals":{
 // upstream shapes are undocumented: do not treat the field names below as
 // upstream truth.
 const (
+	// activityCore is the shared activity subtree (live models, memory pool,
+	// pressure, queue totals). The activity endpoint serves it at top level;
+	// stats embeds the identical object as "active_models" (upstream
+	// behavior). Single-sourced to prevent fixture drift between the two.
+	activityCore = `"models":[
+	   {"id":"gpt-oss-20b","estimated_size":4000,"actual_size":3000,"pinned":false,"is_loading":false,"active_requests":0,"waiting_requests":0,"idle_seconds":null,"ttl_remaining_seconds":60.5},
+	   {"id":"llama-3.1-70b","estimated_size":200000,"actual_size":100000,"pinned":true,"is_loading":true,"active_requests":2,"waiting_requests":1,"idle_seconds":1.5,"ttl_remaining_seconds":null}],
+	 "model_memory_used":43000,"model_memory_max":1000000,
+	 "memory_pressure":{"enabled":true,"current_bytes":43000,"soft_bytes":800000,"hard_bytes":900000,"pressure_level":"ok"},
+	 "total_active_requests":2,"total_waiting_requests":1`
+
 	statsBody = `{"mock":true,"scope":"alltime",
 	 "note":"pinned fixture: shape captured 2026-12 from live oMLX 0.8.x; values are smoke-pinned contract",
 	 "total_requests":4321,"total_prompt_tokens":1000000,"total_completion_tokens":25000,"total_cached_tokens":900000,
@@ -66,12 +77,7 @@ const (
 	   "mlx-vlm":{"name":"mlx-vlm","version":"1.9.9"},
 	   "mlx-embeddings":{"name":"mlx-embeddings","version":"0.1.0"},
 	   "mlx-audio":{"name":"mlx-audio","version":"0.6.0"}},
-	 "active_models":{"models":[
-	   {"id":"gpt-oss-20b","estimated_size":4000,"actual_size":3000,"pinned":false,"is_loading":false,"active_requests":0,"waiting_requests":0,"idle_seconds":null,"ttl_remaining_seconds":60.5},
-	   {"id":"llama-3.1-70b","estimated_size":200000,"actual_size":100000,"pinned":true,"is_loading":true,"active_requests":2,"waiting_requests":1,"idle_seconds":1.5,"ttl_remaining_seconds":null}],
-	   "model_memory_used":43000,"model_memory_max":1000000,
-	   "memory_pressure":{"enabled":true,"current_bytes":43000,"soft_bytes":800000,"hard_bytes":900000,"pressure_level":"ok"},
-	   "total_active_requests":2,"total_waiting_requests":1},
+	 "active_models":{` + activityCore + `},
 	 "runtime_cache":{"models":[
 	   {"id":"llama-3.1-70b","hits":2860,"misses":4,"evictions":100,"saves":219,"loads":2860,"errors":0,
 	    "indexed_blocks":102,"total_size_bytes":138750463464,"max_size_bytes":214748364800,
@@ -83,12 +89,7 @@ const (
 	    "cache_rates":{"cumulative":{"prefix_hits":3,"prefix_misses":1,"prefix_tokens_saved":4096}}}]}}`
 	activityBody = `{"mock":true,
 	 "note":"pinned fixture: shape captured 2026-12 from live oMLX 0.8.x; values are smoke-pinned contract",
-	 "models":[
-	   {"id":"gpt-oss-20b","estimated_size":4000,"actual_size":3000,"pinned":false,"is_loading":false,"active_requests":0,"waiting_requests":0,"idle_seconds":null,"ttl_remaining_seconds":60.5},
-	   {"id":"llama-3.1-70b","estimated_size":200000,"actual_size":100000,"pinned":true,"is_loading":true,"active_requests":2,"waiting_requests":1,"idle_seconds":1.5,"ttl_remaining_seconds":null}],
-	 "model_memory_used":43000,"model_memory_max":1000000,
-	 "memory_pressure":{"enabled":true,"current_bytes":43000,"soft_bytes":800000,"hard_bytes":900000,"pressure_level":"ok"},
-	 "total_active_requests":2,"total_waiting_requests":1}`
+	 ` + activityCore + `}`
 	serverInfoBody = `{"mock":true,"note":"UNDOCUMENTED upstream shape; placeholder for --dump schema pinning","host":"127.0.0.1","port":18000,"aliases":["localhost","127.0.0.1"]}`
 	deviceInfoBody = `{"mock":true,"note":"UNDOCUMENTED upstream shape; placeholder for --dump schema pinning","chip":"Mock Silicon","memory_gb":999}`
 	notFoundBody   = `{"detail":"not found"}`

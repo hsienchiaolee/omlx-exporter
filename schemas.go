@@ -135,6 +135,9 @@ type activityModel struct {
 	TTLRemainingSeconds *float64 `json:"ttl_remaining_seconds"`
 }
 
+func (m activityModel) modelID() string { return m.ID }
+func (m cacheModel) modelID() string    { return m.ID }
+
 type memoryPressure struct {
 	Enabled       *bool  `json:"enabled"`
 	CurrentBytes  *int64 `json:"current_bytes"`

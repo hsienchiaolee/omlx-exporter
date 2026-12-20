@@ -382,16 +382,16 @@ var cacheModelMetrics = []struct {
 		func(m cacheModel) (string, bool) { return intP(m.HotCacheEntries) }},
 }
 
-// sortedCacheModels sorts by ID and collapses duplicate IDs (last-wins), so
-// a duplicate upstream entry can never emit a duplicate series (which would
-// make strict scrapers reject the entire exposition).
-func sortedCacheModels(ms []cacheModel) []cacheModel {
-	out := make([]cacheModel, len(ms))
+// sortedUnique sorts by model ID and collapses duplicate IDs (last-wins), so
+// a duplicate upstream entry can never emit a duplicate series (strict
+// scrapers reject the entire exposition on duplicates).
+func sortedUnique[T interface{ modelID() string }](ms []T) []T {
+	out := make([]T, len(ms))
 	copy(out, ms)
-	sort.SliceStable(out, func(i, j int) bool { return out[i].ID < out[j].ID })
+	sort.SliceStable(out, func(i, j int) bool { return out[i].modelID() < out[j].modelID() })
 	dedup := out[:0]
 	for i, m := range out {
-		if i+1 < len(out) && out[i+1].ID == m.ID {
+		if i+1 < len(out) && out[i+1].modelID() == m.modelID() {
 			continue // keep the last of each ID run
 		}
 		dedup = append(dedup, m)
@@ -454,19 +454,8 @@ var activityModelMetrics = []struct {
 		func(m activityModel) (string, bool) { return floatP(m.TTLRemainingSeconds) }},
 }
 
-func sortedActivityModels(ms []activityModel) []activityModel {
-	out := make([]activityModel, len(ms))
-	copy(out, ms)
-	sort.SliceStable(out, func(i, j int) bool { return out[i].ID < out[j].ID })
-	dedup := out[:0]
-	for i, m := range out {
-		if i+1 < len(out) && out[i+1].ID == m.ID {
-			continue // keep the last of each ID run
-		}
-		dedup = append(dedup, m)
-	}
-	return dedup
-}
+func sortedCacheModels(ms []cacheModel) []cacheModel          { return sortedUnique(ms) }
+func sortedActivityModels(ms []activityModel) []activityModel { return sortedUnique(ms) }
 
 // renderActivity emits the live-state families from the activity target
 // (queue totals, memory pool/pressure, per-model gauges). All activity

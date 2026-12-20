@@ -8,9 +8,9 @@ loopback, and exposes Prometheus text-format metrics on `:9101/metrics`.
 
 - **The main API key is required for `/admin/api/*`** (subkeys get 401). It is read from
   the `OMLX_ADMIN_KEY` env var, the macOS Keychain (generic password, service
-  `omlx-exporter`, current user — auto-detected, no configuration), or a file path in
-  `OMLX_ADMIN_KEY_FILE` (values from all sources are whitespace-trimmed). It is
-  **never** accepted as a process arg and **never** logged.
+  `omlx-exporter` by default, current user — auto-detected, no configuration), or a
+  file path in `OMLX_ADMIN_KEY_FILE` (values from all sources are whitespace-trimmed).
+  It is **never** accepted as a process arg and **never** logged.
 - **Loopback-only polling:** the exporter refuses to start if `--omlx` points at a
   non-loopback host. The key only ever crosses the loopback interface.
 - **`/metrics` has no auth.** The private LAN/VPN is the access control; expose
@@ -27,10 +27,25 @@ loopback, and exposes Prometheus text-format metrics on `:9101/metrics`.
 | `--omlx` | `http://127.0.0.1:8000` | oMLX base URL — **must be loopback** |
 | `--window` | `90d` | usage range polled (`24h`, `7d`, `90d`); grammar `digits` + `m/h/d/w`; `today` is reserved (the `range=today` scrape owns that label); becomes the `window` label |
 | `--timeout` | `10s` | per-scrape upstream fetch timeout |
+| `--keychain-service` | `omlx-exporter` | macOS Keychain service name to read the main API key from |
 | `--dump` | — | print raw pretty JSON for `usage\|today\|stats\|activity\|status\|device-info` and exit |
 
+Non-secret settings can live in `~/.config/omlx-exporter/config.json`
+(`$XDG_CONFIG_HOME` respected) instead of flags — `keychainService`, `omlx`,
+`listen`, `window`, `timeout` (Go duration string):
+
+```json
+{ "omlx": "http://127.0.0.1:8000", "window": "30d", "keychainService": "omlx-exporter" }
+```
+
+Precedence: **flags > config file > defaults**. Secrets live in neither flags
+nor the config file — the key comes only from the sources below (a service
+name is a label, not a secret, so it is safe to put in a flag).
+
 Key sources, in precedence order: `OMLX_ADMIN_KEY` env var (explicit override) →
-macOS Keychain item (the recommended store on macOS; seed or rotate with
+macOS Keychain item, service `omlx-exporter` by default (overridable via
+`--keychain-service` / config `keychainService`; the recommended store on
+macOS; seed or rotate with
 `security add-generic-password -U -a "$USER" -s omlx-exporter -w`) →
 `OMLX_ADMIN_KEY_FILE` pointing at a file (chmod 600) whose trimmed contents are the
 bare key. One note: an SSH login does not itself unlock the login keychain — if no

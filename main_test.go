@@ -168,23 +168,23 @@ func TestResolveAdminKey(t *testing.T) {
 
 	t.Setenv("OMLX_ADMIN_KEY", "  envkey  ")
 	t.Setenv("OMLX_ADMIN_KEY_FILE", keyFile)
-	if k, err := resolveAdminKey(); err != nil || k != "envkey" {
+	if k, err := resolveAdminKey(defaultKeychainService); err != nil || k != "envkey" {
 		t.Errorf("env key: got %q, %v; want envkey (trimmed), env wins when non-empty", k, err)
 	}
 
 	t.Setenv("OMLX_ADMIN_KEY", "")
-	if k, err := resolveAdminKey(); err != nil || k != "filekey" {
+	if k, err := resolveAdminKey(defaultKeychainService); err != nil || k != "filekey" {
 		t.Errorf("file key: got %q, %v; want filekey (trimmed)", k, err)
 	}
 
 	t.Setenv("OMLX_ADMIN_KEY_FILE", empty)
-	if _, err := resolveAdminKey(); err == nil {
+	if _, err := resolveAdminKey(defaultKeychainService); err == nil {
 		t.Error("empty key file: want error")
 	}
 
 	t.Setenv("OMLX_ADMIN_KEY", "")
 	t.Setenv("OMLX_ADMIN_KEY_FILE", "")
-	if _, err := resolveAdminKey(); err == nil {
+	if _, err := resolveAdminKey(defaultKeychainService); err == nil {
 		t.Error("no key source: want error")
 	}
 }
@@ -217,25 +217,25 @@ func TestResolveAdminKeyKeychain(t *testing.T) {
 
 	securityBinary = stub
 	t.Setenv("OMLX_ADMIN_KEY_FILE", "")
-	if k, err := resolveAdminKey(); err != nil || k != "keychainkey" {
+	if k, err := resolveAdminKey(defaultKeychainService); err != nil || k != "keychainkey" {
 		t.Errorf("keychain key: got %q, %v; want keychainkey (trimmed)", k, err)
 	}
 
 	t.Setenv("OMLX_ADMIN_KEY", "envkey")
-	if k, err := resolveAdminKey(); err != nil || k != "envkey" {
+	if k, err := resolveAdminKey(defaultKeychainService); err != nil || k != "envkey" {
 		t.Errorf("env must beat keychain: got %q, %v; want envkey", k, err)
 	}
 	t.Setenv("OMLX_ADMIN_KEY", "")
 
 	securityBinary = stubFail
 	t.Setenv("OMLX_ADMIN_KEY_FILE", keyFile)
-	if k, err := resolveAdminKey(); err != nil || k != "filekey" {
+	if k, err := resolveAdminKey(defaultKeychainService); err != nil || k != "filekey" {
 		t.Errorf("failed lookup must fall through to file: got %q, %v; want filekey", k, err)
 	}
 
 	securityBinary = filepath.Join(dir, "no-security") // e.g. Linux: no CLI
 	t.Setenv("OMLX_ADMIN_KEY_FILE", "")
-	if _, err := resolveAdminKey(); err == nil {
+	if _, err := resolveAdminKey(defaultKeychainService); err == nil {
 		t.Error("no sources (no security CLI): want error")
 	}
 
@@ -243,8 +243,59 @@ func TestResolveAdminKeyKeychain(t *testing.T) {
 	// record: the stub succeeds only with a non-empty account argument.
 	securityBinary = stubAnyAcct
 	t.Setenv("USER", "")
-	if k, err := resolveAdminKey(); err != nil || k != "keychainkey" {
+	if k, err := resolveAdminKey(defaultKeychainService); err != nil || k != "keychainkey" {
 		t.Errorf("empty USER: got %q, %v; want keychainkey via os/user fallback", k, err)
+	}
+
+	// Configurable service name: the stub only succeeds for the custom one.
+	stubCustom := filepath.Join(dir, "security-custom")
+	if err := os.WriteFile(stubCustom, []byte("#!/bin/sh\n[ \"$*\" = \"find-generic-password -s custom-svc -a tester -w\" ] || exit 1\necho customkey\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	securityBinary = stubCustom
+	t.Setenv("USER", "tester")
+	if k, err := resolveAdminKey("custom-svc"); err != nil || k != "customkey" {
+		t.Errorf("custom service: got %q, %v; want customkey", k, err)
+	}
+}
+
+func TestLoadFileConfig(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", dir)
+	path := filepath.Join(dir, "omlx-exporter", "config.json")
+
+	if fc, err := loadFileConfig(); err != nil || fc != (fileConfig{}) {
+		t.Errorf("missing file: got %+v, %v; want zero value, no error", fc, err)
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	body := `{"keychainService":"my-svc","omlx":"http://127.0.0.1:8123","listen":"127.0.0.1:9999","window":"7d","timeout":"3s"}`
+	if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	fc, err := loadFileConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := fileConfig{KeychainService: "my-svc", OMLX: "http://127.0.0.1:8123", Listen: "127.0.0.1:9999", Window: "7d", Timeout: "3s"}
+	if fc != want {
+		t.Errorf("got %+v, want %+v", fc, want)
+	}
+	if err := os.WriteFile(path, []byte("{not json"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := loadFileConfig(); err == nil {
+		t.Error("malformed config: want error")
+	}
+}
+
+func TestPick(t *testing.T) {
+	if got := pick("", "b", "c"); got != "b" {
+		t.Errorf("pick: got %q, want b", got)
+	}
+	if got := pick("", ""); got != "" {
+		t.Errorf("pick all empty: got %q, want empty", got)
 	}
 }
 

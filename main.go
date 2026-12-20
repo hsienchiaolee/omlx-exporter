@@ -17,6 +17,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -27,6 +28,7 @@ import (
 	"os"
 	"os/exec"
 	"os/user"
+	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -113,18 +115,23 @@ type config struct {
 }
 
 // Keychain integration (macOS): the exporter auto-detects a generic password
-// with the fixed service name keychainService for the current user, so
-// installs need no env vars and no key file. securityBinary is a var for
-// tests. Where the security CLI is absent (e.g. Linux CI) the lookup is a
+// with a service name for the current user, so installs need no env vars and
+// no key file. The default name is defaultKeychainService; --keychain-service
+// or the config file's keychainService overrides it. securityBinary is a var
+// for tests. Where the security CLI is absent (e.g. Linux CI) the lookup is a
 // no-op; where an unrelated binary occupies the path it fails safe to "".
-const keychainService = "omlx-exporter"
+const defaultKeychainService = "omlx-exporter"
 
 var securityBinary = "/usr/bin/security"
 
-// keychainKey returns the trimmed key from the macOS Keychain, or "" when
-// unavailable (no security CLI, item missing, keychain locked, timeout).
-// Failure is non-fatal: resolution falls through to the file source.
-func keychainKey() string {
+// keychainKey returns the trimmed key from the macOS Keychain for the given
+// service name, or "" when unavailable (no security CLI, item missing,
+// keychain locked, timeout). Failure is non-fatal: resolution falls through
+// to the file source.
+func keychainKey(service string) string {
+	if service == "" {
+		return ""
+	}
 	if _, err := os.Stat(securityBinary); err != nil {
 		return ""
 	}
@@ -142,7 +149,7 @@ func keychainKey() string {
 	// The secret travels only on the stdout pipe: argv carries the service
 	// name and account, never the key (asserted in TestResolveAdminKeyKeychain).
 	out, err := exec.CommandContext(ctx, securityBinary,
-		"find-generic-password", "-s", keychainService, "-a", acct, "-w").Output()
+		"find-generic-password", "-s", service, "-a", acct, "-w").Output()
 	if err != nil {
 		return "" // item missing, locked keychain, timeout; ExitError.Stderr discarded
 	}
@@ -150,14 +157,14 @@ func keychainKey() string {
 }
 
 // resolveAdminKey reads the main API key from OMLX_ADMIN_KEY, then the
-// macOS Keychain (service "omlx-exporter", current user), then the file
-// named by OMLX_ADMIN_KEY_FILE. Whitespace is trimmed. The key value is
-// never logged, only the source.
-func resolveAdminKey() (string, error) {
+// macOS Keychain (service as configured, current user), then the file named
+// by OMLX_ADMIN_KEY_FILE. Whitespace is trimmed. The key value is never
+// logged, only the source.
+func resolveAdminKey(service string) (string, error) {
 	if v := strings.TrimSpace(os.Getenv("OMLX_ADMIN_KEY")); v != "" {
 		return v, nil
 	}
-	if k := keychainKey(); k != "" {
+	if k := keychainKey(service); k != "" {
 		return k, nil
 	}
 	if f := strings.TrimSpace(os.Getenv("OMLX_ADMIN_KEY_FILE")); f != "" {
@@ -170,7 +177,61 @@ func resolveAdminKey() (string, error) {
 		}
 		return "", fmt.Errorf("OMLX_ADMIN_KEY_FILE %q is empty", f)
 	}
-	return "", fmt.Errorf("no admin key: store it in the macOS Keychain (security add-generic-password -U -a \"$USER\" -s %s -w), set OMLX_ADMIN_KEY (env), or OMLX_ADMIN_KEY_FILE (path to a chmod-600 file); the key is never accepted as a process arg", keychainService)
+	return "", fmt.Errorf("no admin key: store it in the macOS Keychain (security add-generic-password -U -a \"$USER\" -s %s -w), set OMLX_ADMIN_KEY (env), or OMLX_ADMIN_KEY_FILE (path to a chmod-600 file); the key is never accepted as a process arg", service)
+}
+
+// fileConfig is the non-secret settings file at
+// ~/.config/omlx-exporter/config.json (XDG_CONFIG_HOME is respected).
+// Secrets must never live in it: it references keychain/file sources, it
+// does not contain keys.
+type fileConfig struct {
+	KeychainService string `json:"keychainService"`
+	OMLX            string `json:"omlx"`
+	Listen          string `json:"listen"`
+	Window          string `json:"window"`
+	Timeout         string `json:"timeout"` // Go duration, e.g. "10s"
+}
+
+// configPath is the settings file location; "" when undeterminable.
+func configPath() string {
+	if x := os.Getenv("XDG_CONFIG_HOME"); x != "" {
+		return filepath.Join(x, "omlx-exporter", "config.json")
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return ""
+	}
+	return filepath.Join(home, ".config", "omlx-exporter", "config.json")
+}
+
+// loadFileConfig reads the settings file. A missing file is not an error.
+func loadFileConfig() (fileConfig, error) {
+	var fc fileConfig
+	p := configPath()
+	if p == "" {
+		return fc, nil
+	}
+	b, err := os.ReadFile(p)
+	if errors.Is(err, os.ErrNotExist) {
+		return fc, nil
+	}
+	if err != nil {
+		return fc, fmt.Errorf("read config %s: %w", p, err)
+	}
+	if err := json.Unmarshal(b, &fc); err != nil {
+		return fc, fmt.Errorf("parse config %s: %w", p, err)
+	}
+	return fc, nil
+}
+
+// pick returns the first non-empty value.
+func pick(vals ...string) string {
+	for _, v := range vals {
+		if v != "" {
+			return v
+		}
+	}
+	return ""
 }
 
 // validateLoopback enforces that the polling target is loopback. It is also
@@ -571,27 +632,46 @@ func prettyJSON(raw []byte) string {
 }
 
 func main() {
-	listen := flag.String("listen", "0.0.0.0:9101", "address to listen on for GET /metrics (private LAN/VPN is the access control)")
-	omlx := flag.String("omlx", "http://127.0.0.1:8000", "oMLX base URL; MUST be loopback (the main key is sent to it)")
-	window := flag.String("window", "90d", "usage window to poll, passed to range= (e.g. 24h, 7d, 90d); becomes the window label")
-	timeout := flag.Duration("timeout", 10*time.Second, "per-scrape upstream fetch timeout")
+	listen := flag.String("listen", "", "address to listen on for GET /metrics (private LAN/VPN is the access control); default 0.0.0.0:9101")
+	omlx := flag.String("omlx", "", "oMLX base URL; MUST be loopback (the main key is sent to it); default http://127.0.0.1:8000")
+	window := flag.String("window", "", "usage window to poll, passed to range= (e.g. 24h, 7d, 90d); becomes the window label; default 90d")
+	timeout := flag.Duration("timeout", 0, "per-scrape upstream fetch timeout; default 10s")
+	keychainService := flag.String("keychain-service", "", "macOS Keychain service name for the main API key; default omlx-exporter")
 	dump := flag.String("dump", "", "print raw pretty JSON for usage|today|stats|activity|status|device-info and exit")
 	flag.Parse()
+
+	fc, err := loadFileConfig()
+	if err != nil {
+		log.Fatal(err)
+	}
+	// Cascade: flags > config file > defaults. Secrets live in none of
+	// these: the key comes from env/Keychain/key-file only.
+	timeoutVal := *timeout
+	if timeoutVal == 0 && fc.Timeout != "" {
+		d, err := time.ParseDuration(fc.Timeout)
+		if err != nil {
+			log.Fatalf("config timeout %q: %v", fc.Timeout, err)
+		}
+		timeoutVal = d
+	}
+	if timeoutVal == 0 {
+		timeoutVal = 10 * time.Second
+	}
 
 	if *dump != "" {
 		if _, ok := dumpEndpoints[*dump]; !ok {
 			log.Fatalf("unsupported -dump %q (want usage|today|stats|activity|status|device-info)", *dump)
 		}
 	}
-	key, err := resolveAdminKey()
+	key, err := resolveAdminKey(pick(*keychainService, fc.KeychainService, defaultKeychainService))
 	if err != nil {
 		log.Fatal(err)
 	}
-	base, err := validateLoopback(*omlx)
+	base, err := validateLoopback(pick(*omlx, fc.OMLX, "http://127.0.0.1:8000"))
 	if err != nil {
 		log.Fatal(err)
 	}
-	c := config{listen: *listen, base: base, window: *window, timeout: *timeout}
+	c := config{listen: pick(*listen, fc.Listen, "0.0.0.0:9101"), base: base, window: pick(*window, fc.Window, "90d"), timeout: timeoutVal}
 
 	if *dump != "" {
 		if err := validateWindow(c.window); err != nil {

@@ -65,10 +65,15 @@ with the `--timeout` budget:
 
 ## Metrics
 
-All metrics are **gauges**. Model IDs go in the `model` label (backslash, quote,
-newline, and tab are escaped, CR is dropped — per the exposition format); label
-`window` is `today` for the `range=today` response and the `--window` value for the
-other.
+Two kinds: `*_total` **counters** (cumulative since oMLX server start — safe
+with `increase()`; they reset when oMLX restarts, which `increase()` handles)
+and **gauges** (window aggregates and live state). Model IDs go in the `model`
+label (backslash, quote, newline, and tab are escaped, CR is dropped — per the
+exposition format); label `window` is `today` for the `range=today` response
+and the `--window` value for the other. `{a,b}` in the Metric column lists
+full names sharing the shown prefix/suffix (e.g.
+`omlx_kv_cache_{hits,misses}_total` = `omlx_kv_cache_hits_total` and
+`omlx_kv_cache_misses_total`).
 
 | Metric | Labels | Notes |
 | --- | --- | --- |
@@ -82,6 +87,27 @@ other.
 | `omlx_usage_window_cache_efficiency` | `model`, `window` | `cached/prompt`; omitted when null |
 | `omlx_usage_window_generation_tps` | `model`, `window` | `sum(output)/sum(generation seconds)`; omitted when null |
 | `omlx_usage_window_prefill_tps` | `model`, `window` | omitted when null |
+| `omlx_requests_total` | — | counter: requests served since oMLX server start |
+| `omlx_tokens_total` | `kind` = `prompt`\|`completion`\|`cached` | counter: `prompt` includes `cached`; served = prompt+completion |
+| `omlx_uptime_seconds` | — | seconds since oMLX server start; gauge, resets on restart |
+| `omlx_avg_prefill_tps`, `omlx_avg_generation_tps` | — | lifetime means; gauges |
+| `omlx_cache_efficiency` | — | lifetime percent (`100*cached/prompt`); gauge |
+| `omlx_api_key_set` | — | 1 when oMLX has an API key configured |
+| `omlx_server_info` | `host`, `port`, `engine_*_version` | info metric, always 1 |
+| `omlx_kv_cache_{hits,misses,evictions,saves,loads,errors}_total` | `model` | counters: KV-cache activity since server start |
+| `omlx_prefix_cache_{hits,misses}_total`, `omlx_prefix_tokens_saved_total` | `model` | counters; `tokens_saved` = prompt tokens not re-prefilled |
+| `omlx_kv_cache_indexed_blocks`, `omlx_kv_cache_hot_bytes`, `omlx_kv_cache_hot_entries` | `model` | KV-cache sizes; gauges |
+| `omlx_kv_cache_disk_bytes` | `model`, `kind` = `used`\|`max` | gauge |
+| `omlx_active_requests`, `omlx_waiting_requests` | — | queue depth across all models; gauges |
+| `omlx_model_loaded` | `model` | presence gauge: 1 per loaded model, no series when unloaded |
+| `omlx_model_pinned`, `omlx_model_loading` | `model` | 0/1 gauges |
+| `omlx_model_memory_bytes` | `model`, `kind` = `actual`\|`estimated` | gauge |
+| `omlx_model_requests` | `model`, `kind` = `active`\|`waiting` | gauge |
+| `omlx_model_idle_seconds`, `omlx_model_ttl_remaining_seconds` | `model` | gauges; omitted when null (no TTL) |
+| `omlx_model_memory_pool_bytes` | `kind` = `used`\|`max` | oMLX model-memory pool; gauge |
+| `omlx_memory_pressure_bytes` | `level` = `current`\|`soft`\|`hard` | governor usage (`current`) and thresholds (`soft`/`hard`); gauge |
+| `omlx_memory_pressure_enabled` | — | 0/1 gauge |
+| `omlx_memory_pressure` | `level` | info metric: the active level has value 1 |
 
 Null (or absent) upstream speed fields mean **the series is omitted**, not zero.
 
@@ -93,18 +119,22 @@ Null (or absent) upstream speed fields mean **the series is omitted**, not zero.
 > directly, diff them in PromQL across scrape-time offsets (e.g.
 > `omlx_usage_window_requests - (omlx_usage_window_requests offset 1h)` for "requests in
 > the last hour, approximately"), and build alerts on absolute levels.
-> `increase()` belongs to the future all-time counters pinned via `--dump` (below).
+> For monotonic series use the `*_total` counters in the table above.
 
-## Schema pinning with `--dump`
+## Pinned schemas and `--dump`
 
-The shapes of `/admin/api/stats`, `/admin/api/activity`, `/admin/api/server-info` and
-`/admin/api/device-info` are **undocumented upstream** and are not guessed here: this
-build polls stats/activity for availability gauges only. The code leaves a clearly
-marked block, `TODO(pinned-cumulative-mapping)` in `main.go` (find it with
-`rg pinned-cumulative-mapping`), where the pinned mapping
-`stats?scope=alltime -> monotonic *_total counters` will go.
+`/admin/api/stats`, `/admin/api/activity`, `/admin/api/server-info` and
+`/admin/api/device-info` are **undocumented upstream**. The stats and activity
+shapes are pinned from live captures (oMLX 0.8.x, 2026-12) and decoded in
+`schemas.go`, with the counter/gauge classification rule stated there (a field
+is exported as a counter only when captures prove it never decreases between
+scrapes). `server-info` and `device-info` are capture-only: `--dump` records
+their shape, the exporter does not decode them. The documented usage endpoint
+varies in the wild: the `models` field is decoded from both the documented map
+form and the array-of-`{model_id}` form observed live.
 
-Workflow, run on the deployment host against the deployed build:
+After a major oMLX upgrade, re-capture to detect schema drift, on the
+deployment host:
 
 ```sh
 ~/.local/bin/omlx-exporter --dump stats > stats.pin.json
@@ -116,9 +146,9 @@ source it first (`set -a; . ~/.omlx/collector.env; set +a`). (Do not point
 `OMLX_ADMIN_KEY_FILE` at `collector.env` — it is a shell-env file, not a bare
 key; sourcing is the correct pattern for it.)
 
-`--dump` prints raw pretty JSON and exits. Capture the bodies, confirm the cumulative
-fields, implement the mapping in the TODO block, add the pinned shape to
-`test/mock/main.go`, and assert the new `*_total` counter series in `test/smoke.sh`.
+`--dump` prints raw pretty JSON and exits. When a capture shows drift, extend
+the structs in `schemas.go`, update `test/mock/main.go` with the new pinned
+shape, and assert the new series in `test/smoke.sh`.
 
 Inspect captures before sharing them: oMLX ≤ 0.8.2 embedded the main API key in
 plaintext in `stats` responses (upstream `jundot/omlx` #5491, fixed in later

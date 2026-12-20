@@ -10,9 +10,9 @@ MOCK=http://127.0.0.1:18000
 LISTEN=127.0.0.1:19101
 
 TMP=$(mktemp -d "${TMPDIR:-/tmp}/omlx-exporter-smoke.XXXXXX")
-MOCK_PID="" EXP_PID="" MOCK2_PID="" EXP2_PID=""
+MOCK_PID="" EXP_PID="" MOCK2_PID="" EXP2_PID="" EXP3_PID="" MOCK4_PID="" EXP4_PID=""
 cleanup() {
-  for p in "$MOCK_PID" "$EXP_PID" "$MOCK2_PID" "$EXP2_PID"; do
+  for p in "$MOCK_PID" "$EXP_PID" "$MOCK2_PID" "$EXP2_PID" "$EXP3_PID" "$MOCK4_PID" "$EXP4_PID"; do
     [[ -n "$p" ]] && kill "$p" 2>/dev/null || true
   done
   rm -rf "$TMP"
@@ -28,8 +28,10 @@ refute() { # file, description, grep -E pattern (must be ABSENT)
   grep -Eq -- "$3" "$1" && { echo "FAIL: $2 (unexpected: $3)" >&2; exit 1; } || echo "ok: $2"
 }
 wait_mock() { # port, logfile: block until the mock answers an authenticated request
+  # /admin/api/usage is the readiness endpoint: 200 in every mock mode
+  # (activity may be deliberately failing, e.g. MOCK_ACTIVITY_FAIL=1).
   for _ in $(seq 40); do
-    curl -fsS -H "Authorization: Bearer $MOCK_KEY" "http://127.0.0.1:$1/admin/api/activity" -o /dev/null 2>/dev/null && return 0
+    curl -fsS -H "Authorization: Bearer $MOCK_KEY" "http://127.0.0.1:$1/admin/api/usage" -o /dev/null 2>/dev/null && return 0
     sleep 0.25
   done
   echo "FAIL: mock on 127.0.0.1:$1 never came up" >&2; cat "$2" >&2; exit 1
@@ -106,11 +108,49 @@ expect "$METRICS" "null-speed model keeps int gauges" 'omlx_usage_window_request
 expect "$METRICS" "escaped model id present" 'model="qwen3-32b \\"special\\"/slash",window="today"'
 refute  "$METRICS" "no raw unescaped model id" 'model="qwen3-32b "special"/slash"'
 
+echo "== pinned stats/activity/cache metrics =="
+expect "$METRICS" "requests_total counter TYPE"  '^# TYPE omlx_requests_total counter$'
+expect "$METRICS" "requests_total value"         '^omlx_requests_total 4321$'
+expect "$METRICS" "tokens_total prompt"          '^omlx_tokens_total\{kind="prompt"\} 1000000$'
+expect "$METRICS" "tokens_total completion"      '^omlx_tokens_total\{kind="completion"\} 25000$'
+expect "$METRICS" "tokens_total cached"          '^omlx_tokens_total\{kind="cached"\} 900000$'
+expect "$METRICS" "uptime_seconds"               '^omlx_uptime_seconds 3600.5$'
+expect "$METRICS" "avg_prefill_tps"              '^omlx_avg_prefill_tps 600.5$'
+expect "$METRICS" "avg_generation_tps"           '^omlx_avg_generation_tps 40.25$'
+expect "$METRICS" "cache_efficiency percent"     '^omlx_cache_efficiency 90.5$'
+expect "$METRICS" "api_key_set"                  '^omlx_api_key_set 1$'
+expect "$METRICS" "server_info engine label"     '^omlx_server_info\{.*engine_mlx_lm_version="0.26.1".*\} 1$'
+expect "$METRICS" "active_requests queue"        '^omlx_active_requests 2$'
+expect "$METRICS" "waiting_requests queue"       '^omlx_waiting_requests 1$'
+expect "$METRICS" "memory pool used"             '^omlx_model_memory_pool_bytes\{kind="used"\} 43000$'
+expect "$METRICS" "memory pool max"              '^omlx_model_memory_pool_bytes\{kind="max"\} 1000000$'
+expect "$METRICS" "pressure soft threshold"      '^omlx_memory_pressure_bytes\{level="soft"\} 800000$'
+expect "$METRICS" "pressure enabled"             '^omlx_memory_pressure_enabled 1$'
+expect "$METRICS" "pressure level ok"            '^omlx_memory_pressure\{level="ok"\} 1$'
+expect "$METRICS" "model loaded llama"           '^omlx_model_loaded\{model="llama-3.1-70b"\} 1$'
+expect "$METRICS" "model pinned llama"           '^omlx_model_pinned\{model="llama-3.1-70b"\} 1$'
+expect "$METRICS" "model loading llama"          '^omlx_model_loading\{model="llama-3.1-70b"\} 1$'
+expect "$METRICS" "model memory actual"          '^omlx_model_memory_bytes\{model="llama-3.1-70b",kind="actual"\} 100000$'
+expect "$METRICS" "model requests active"        '^omlx_model_requests\{model="llama-3.1-70b",kind="active"\} 2$'
+expect "$METRICS" "model requests waiting"       '^omlx_model_requests\{model="llama-3.1-70b",kind="waiting"\} 1$'
+expect "$METRICS" "model idle llama"             '^omlx_model_idle_seconds\{model="llama-3.1-70b"\} 1.5$'
+expect "$METRICS" "model ttl gpt-oss"            '^omlx_model_ttl_remaining_seconds\{model="gpt-oss-20b"\} 60.5$'
+refute "$METRICS" "null idle omitted (gpt-oss)"  'omlx_model_idle_seconds\{model="gpt-oss-20b"'
+refute "$METRICS" "null ttl omitted (llama)"     'omlx_model_ttl_remaining_seconds\{model="llama-3.1-70b"'
+expect "$METRICS" "kv hits counter TYPE"         '^# TYPE omlx_kv_cache_hits_total counter$'
+expect "$METRICS" "kv hits llama"                '^omlx_kv_cache_hits_total\{model="llama-3.1-70b"\} 2860$'
+expect "$METRICS" "prefix tokens saved llama"    '^omlx_prefix_tokens_saved_total\{model="llama-3.1-70b"\} 22574352$'
+expect "$METRICS" "kv disk bytes llama"          '^omlx_kv_cache_disk_bytes\{model="llama-3.1-70b",kind="used"\} 138750463464$'
+expect "$METRICS" "kv hits escaped model"        '^omlx_kv_cache_hits_total\{model="qwen3-32b \\"special\\"/slash"\} 10$'
+refute "$METRICS" "cache-absent model omitted"   'omlx_kv_cache_hits_total\{model="gpt-oss-20b"'
+
+# *_total may only come from the schema-pinned mapping (see schemas.go).
+bad=$(grep -oE '^[a-z][a-z0-9_]*_total' "$METRICS" | sort -u |
+  grep -Ev '^omlx_(requests|tokens)_total$|^omlx_(kv_cache_(hits|misses|evictions|saves|loads|errors)|prefix_cache_(hits|misses)|prefix_tokens_saved)_total$' || true)
+test -z "$bad" && echo "ok: only schema-pinned *_total families" || { echo "FAIL: unpinned *_total series: $bad" >&2; exit 1; }
+
 # Security: the admin key must never appear in the metrics body.
 refute "$METRICS" "admin key absent from metrics" "$MOCK_KEY"
-
-# Window metrics must be gauges: no *_total counter names anywhere.
-refute "$METRICS" "no *_total counter series" '_total'
 
 # Non-/metrics paths return 404.
 code=$(curl -s -o /dev/null -w '%{http_code}' "http://$LISTEN/nope")
@@ -167,6 +207,19 @@ if XDG_CONFIG_HOME="$TMP/xdg" OMLX_ADMIN_KEY="$MOCK_KEY" "$TMP/omlx-exporter" >"
   echo "FAIL: malformed config file accepted (expected non-zero exit)" >&2; exit 1
 fi
 expect "$TMP/cfg-bad.log" "malformed config file rejected" "parse config"
+
+echo "== activity fallback (active_models from stats) =="
+MOCK_PORT=18002 MOCK_ACTIVITY_FAIL=1 "$TMP/mock-omlx" >"$TMP/mock-fb.log" 2>&1 & MOCK4_PID=$!
+wait_mock 18002 "$TMP/mock-fb.log"
+OMLX_ADMIN_KEY="$MOCK_KEY" "$TMP/omlx-exporter" --omlx http://127.0.0.1:18002 --listen 127.0.0.1:19104 >"$TMP/exporter-fb.log" 2>&1 & EXP4_PID=$!
+need_metrics 127.0.0.1:19104 "$TMP/metrics-fb.txt" "$TMP/exporter-fb.log"
+expect "$TMP/metrics-fb.txt" "fallback: activity target down"  '^omlx_target_up\{target="activity"\} 0$'
+expect "$TMP/metrics-fb.txt" "fallback: model gauges render"   '^omlx_model_loaded\{model="llama-3.1-70b"\} 1$'
+expect "$TMP/metrics-fb.txt" "fallback: pool+pressure render"  '^omlx_memory_pressure\{level="ok"\} 1$'
+# Exactly one header per omlx_model_* family despite the stats+activity flushes.
+test "$(grep -c '^# TYPE omlx_model_loaded gauge$' "$TMP/metrics-fb.txt")" = 1 \
+  && echo "ok: fallback: single family header" || { echo "FAIL: fallback: duplicate family header" >&2; exit 1; }
+stop "$EXP4_PID"; stop "$MOCK4_PID"; EXP4_PID=""; MOCK4_PID=""
 
 echo "== --dump =="
 for d in usage today stats activity server-info device-info; do

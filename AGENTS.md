@@ -5,9 +5,10 @@ Context for AI agents (and new contributors) working in this repository.
 ## Project shape
 
 Single-binary Prometheus exporter for [oMLX](https://github.com/jundot/omlx). Go,
-standard library only — **never add dependencies**. One `package main`
-(`main.go`); split into `config.go` / `scrape.go` / `render.go` only as part of
-the pinned-counters work (see TODO below), never as standalone ceremony.
+standard library only — **never add dependencies**. `package main` split by
+concern: `config.go` (settings cascade + key sources), `schemas.go` (upstream
+payload types + the pinned counter/gauge classification rule), `scrape.go`
+(fetch fan-out), `render.go` (text format 0.0.4), `main.go` (flags + server).
 
 ## Commands
 
@@ -33,16 +34,28 @@ gofmt -l . && go vet ./... && go test -race ./... && go build ./... && ./test/sm
   travels on the stdout pipe (argv shape is asserted by stub tests).
 - **Loopback only.** Every polling hop (including redirects) must satisfy
   `validateLoopback`. Non-loopback `--omlx` is a startup refusal, not a warning.
-- **Gauges only.** Window aggregates roll down as data ages out; never expose
-  them with counter semantics. Monotonic `*_total` counters may only be added
-  via the pinned mapping in `TODO(pinned-cumulative-mapping)` (find with
-  `rg pinned-cumulative-mapping`), driven by real `--dump stats` captures.
+- **Gauges vs counters.** Window aggregates roll down as data ages out; never
+  expose them with counter semantics. `*_total` counters come only from the
+  pinned mapping in `schemas.go` (the "Pinned cumulative mapping" header
+  states the rule: a field is a counter only when live `--dump` captures
+  prove it never decreases between scrapes; oMLX restarts reset them, which
+  `increase()` handles). Adding counter fields requires fresh captures plus
+  mock+smoke fixtures in the same commit; `test/smoke.sh` fails on any
+  `*_total` family outside the pinned set.
 - **Mock fixtures are smoke-pinned contract.** `test/mock/main.go` values are
-  asserted by `test/smoke.sh` (llama-3.1-70b: 40 requests, 38 timed, cache
-  efficiency 0.4286, generation tps 16.386, prefill tps 580.9; gpt-oss-20b:
-  null speed fields → seconds/tps/efficiency series omitted, int gauges kept;
-  model id `qwen3-32b "special"/slash` exercises label escaping). Changing a
-  fixture requires updating smoke expectations in the same commit.
+  asserted by `test/smoke.sh` (usage: llama-3.1-70b 40 requests, 38 timed,
+  cache efficiency 0.4286, generation tps 16.386, prefill tps 580.9; models
+  serialized in the live array-of-`{model_id}` form — the exporter also
+  decodes the documented map form, unit-pinned via the golden;
+  gpt-oss-20b null speed fields → seconds/tps/efficiency series omitted, int
+  gauges kept; model id `qwen3-32b "special"/slash` exercises label escaping.
+  stats: requests_total 4321, tokens 1000000/25000/900000, uptime 3600.5,
+  cache_efficiency 90.5; activity: llama-3.1-70b pinned+loading true,
+  active/waiting requests 2/1, gpt-oss-20b null idle + ttl 60.5;
+  runtime_cache: llama-3.1-70b hits 2860,
+  prefix_tokens_saved 22574352, escaped special model present, gpt-oss-20b
+  absent). Changing a fixture requires updating smoke expectations in the
+  same commit.
 - **Linux CI compatibility.** `go test`/smoke run on ubuntu runners: nothing
   may require macOS tools at test time (the keychain is exercised via the
   `securityBinary` stub; tests must also isolate from the developer's real

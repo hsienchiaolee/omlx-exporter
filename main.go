@@ -45,23 +45,6 @@ const (
 )
 
 // ---------------------------------------------------------------------------
-// TODO(pinned-cumulative-mapping): stats?scope=alltime -> monotonic counters
-// ---------------------------------------------------------------------------
-// GET /admin/api/stats?scope=alltime and /admin/api/activity are undocumented
-// upstream: this build fetches them for omlx_target_up only and never guesses
-// fields. To pin the schema, capture `omlx-exporter -dump stats` (same for
-// activity/server-info/device-info) on the deployed build, then implement here:
-//   1. Decode the capture into struct types.
-//   2. Map cumulative fields (lifetime requests/tokens, uptime, queue depth)
-//      to new *_total TYPE-counter metrics, plus any steady-state gauges.
-//   3. Counters must never decrease across scrapes; values that can shrink
-//      (rolling windows) belong in gauges.
-//   4. Teach test/mock/main.go the pinned shape; assert the new series in
-//      test/smoke.sh.
-// Keep this TODO id so `rg pinned-cumulative-mapping` finds it.
-// ---------------------------------------------------------------------------
-
-// ---------------------------------------------------------------------------
 // Server
 // ---------------------------------------------------------------------------
 

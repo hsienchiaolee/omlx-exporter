@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"math"
 	"net/http"
@@ -74,6 +75,124 @@ omlx_usage_window_seconds{model="q \"x\"/y",kind="generation",window="today"} 2.
 omlx_usage_window_seconds{model="q \"x\"/y",kind="generation",window="90d"} 2.25
 omlx_usage_window_seconds{model="q \"x\"/y",kind="request",window="today"} 4
 omlx_usage_window_seconds{model="q \"x\"/y",kind="request",window="90d"} 4
+# HELP omlx_requests_total Requests served. Cumulative since oMLX server start; resets on oMLX restart (increase() handles the reset).
+# TYPE omlx_requests_total counter
+# HELP omlx_tokens_total Tokens served per kind (prompt includes cached; cached is a subset; served = prompt+completion). Cumulative since oMLX server start; resets on oMLX restart (increase() handles the reset).
+# TYPE omlx_tokens_total counter
+# HELP omlx_uptime_seconds Seconds since oMLX server start; resets on restart.
+# TYPE omlx_uptime_seconds gauge
+# HELP omlx_avg_prefill_tps Lifetime mean prefill throughput (tokens/s). GAUGE: lifetime mean; never use increase().
+# TYPE omlx_avg_prefill_tps gauge
+# HELP omlx_avg_generation_tps Lifetime mean generation throughput (tokens/s). GAUGE: lifetime mean; never use increase().
+# TYPE omlx_avg_generation_tps gauge
+# HELP omlx_cache_efficiency Lifetime cache efficiency in percent (100*cached/prompt). GAUGE.
+# TYPE omlx_cache_efficiency gauge
+# HELP omlx_api_key_set 1 when oMLX has an API key configured.
+# TYPE omlx_api_key_set gauge
+# HELP omlx_server_info Server identity and engine versions as labels; value is always 1.
+# TYPE omlx_server_info gauge
+# HELP omlx_kv_cache_hits_total KV-cache lookup hits per model. Cumulative since oMLX server start; resets on oMLX restart (increase() handles the reset).
+# TYPE omlx_kv_cache_hits_total counter
+# HELP omlx_kv_cache_misses_total KV-cache lookup misses per model. Cumulative since oMLX server start; resets on oMLX restart (increase() handles the reset).
+# TYPE omlx_kv_cache_misses_total counter
+# HELP omlx_kv_cache_evictions_total KV-cache evictions per model. Cumulative since oMLX server start; resets on oMLX restart (increase() handles the reset).
+# TYPE omlx_kv_cache_evictions_total counter
+# HELP omlx_kv_cache_saves_total KV-cache saves per model. Cumulative since oMLX server start; resets on oMLX restart (increase() handles the reset).
+# TYPE omlx_kv_cache_saves_total counter
+# HELP omlx_kv_cache_loads_total KV-cache loads per model. Cumulative since oMLX server start; resets on oMLX restart (increase() handles the reset).
+# TYPE omlx_kv_cache_loads_total counter
+# HELP omlx_kv_cache_errors_total KV-cache errors per model. Cumulative since oMLX server start; resets on oMLX restart (increase() handles the reset).
+# TYPE omlx_kv_cache_errors_total counter
+# HELP omlx_prefix_cache_hits_total Cumulative prefix-cache lookup hits per model. Cumulative since oMLX server start; resets on oMLX restart (increase() handles the reset).
+# TYPE omlx_prefix_cache_hits_total counter
+# HELP omlx_prefix_cache_misses_total Cumulative prefix-cache lookup misses per model. Cumulative since oMLX server start; resets on oMLX restart (increase() handles the reset).
+# TYPE omlx_prefix_cache_misses_total counter
+# HELP omlx_prefix_tokens_saved_total Prompt tokens not re-prefilled thanks to the prefix cache, per model. Cumulative since oMLX server start; resets on oMLX restart (increase() handles the reset).
+# TYPE omlx_prefix_tokens_saved_total counter
+# HELP omlx_kv_cache_indexed_blocks KV-cache blocks currently indexed per model. GAUGE.
+# TYPE omlx_kv_cache_indexed_blocks gauge
+# HELP omlx_kv_cache_disk_bytes KV-cache on-disk cache bytes per model. GAUGE.
+# TYPE omlx_kv_cache_disk_bytes gauge
+# HELP omlx_kv_cache_hot_bytes KV-cache hot (RAM) tier size in bytes per model. GAUGE.
+# TYPE omlx_kv_cache_hot_bytes gauge
+# HELP omlx_kv_cache_hot_entries KV-cache hot (RAM) tier entries per model. GAUGE.
+# TYPE omlx_kv_cache_hot_entries gauge
+omlx_requests_total 4321
+omlx_tokens_total{kind="prompt"} 1000000
+omlx_tokens_total{kind="completion"} 25000
+omlx_tokens_total{kind="cached"} 900000
+omlx_uptime_seconds 3600.5
+omlx_avg_prefill_tps 600.5
+omlx_avg_generation_tps 40.25
+omlx_cache_efficiency 90.5
+omlx_api_key_set 1
+omlx_server_info{host="127.0.0.1",port="18000",engine_mlx_version="0.31.0",engine_mlx_lm_version="0.26.1"} 1
+omlx_kv_cache_hits_total{model="llama-a"} 2860
+omlx_kv_cache_hits_total{model="q \"x\"/y"} 10
+omlx_kv_cache_misses_total{model="llama-a"} 4
+omlx_kv_cache_evictions_total{model="llama-a"} 100
+omlx_kv_cache_saves_total{model="llama-a"} 219
+omlx_kv_cache_loads_total{model="llama-a"} 2860
+omlx_kv_cache_errors_total{model="llama-a"} 0
+omlx_prefix_cache_hits_total{model="llama-a"} 196
+omlx_prefix_cache_misses_total{model="llama-a"} 2
+omlx_prefix_tokens_saved_total{model="llama-a"} 22574352
+omlx_kv_cache_indexed_blocks{model="llama-a"} 102
+omlx_kv_cache_disk_bytes{model="llama-a",kind="used"} 138750463464
+omlx_kv_cache_disk_bytes{model="llama-a",kind="max"} 214748364800
+omlx_kv_cache_hot_bytes{model="llama-a"} 8385913728
+omlx_kv_cache_hot_entries{model="llama-a"} 1
+# HELP omlx_active_requests Requests currently in flight across all models. GAUGE: instantaneous queue state.
+# TYPE omlx_active_requests gauge
+# HELP omlx_waiting_requests Requests currently queued across all models. GAUGE: instantaneous queue state.
+# TYPE omlx_waiting_requests gauge
+# HELP omlx_model_memory_pool_bytes oMLX model-memory pool in bytes (used|max). GAUGE.
+# TYPE omlx_model_memory_pool_bytes gauge
+# HELP omlx_memory_pressure_bytes Memory-pressure governor: usage and thresholds in bytes (current|soft|hard). GAUGE.
+# TYPE omlx_memory_pressure_bytes gauge
+# HELP omlx_memory_pressure_enabled 1 when the memory-pressure governor is enabled.
+# TYPE omlx_memory_pressure_enabled gauge
+# HELP omlx_memory_pressure Memory-pressure level info metric: the active level has value 1.
+# TYPE omlx_memory_pressure gauge
+# HELP omlx_model_loaded 1 for each model currently loaded in oMLX (presence gauges: absent model = no series).
+# TYPE omlx_model_loaded gauge
+# HELP omlx_model_pinned 1 when the model is pinned in memory.
+# TYPE omlx_model_pinned gauge
+# HELP omlx_model_loading 1 while the model is loading.
+# TYPE omlx_model_loading gauge
+# HELP omlx_model_memory_bytes Model memory footprint in bytes per model (actual|estimated). GAUGE.
+# TYPE omlx_model_memory_bytes gauge
+# HELP omlx_model_requests Requests per model (active|waiting). GAUGE: instantaneous queue state.
+# TYPE omlx_model_requests gauge
+# HELP omlx_model_idle_seconds Seconds the loaded model has been idle. GAUGE.
+# TYPE omlx_model_idle_seconds gauge
+# HELP omlx_model_ttl_remaining_seconds Seconds until the loaded model is unloaded (null = no TTL). GAUGE.
+# TYPE omlx_model_ttl_remaining_seconds gauge
+omlx_active_requests 2
+omlx_waiting_requests 1
+omlx_model_memory_pool_bytes{kind="used"} 43000
+omlx_model_memory_pool_bytes{kind="max"} 1000000
+omlx_memory_pressure_bytes{level="current"} 43000
+omlx_memory_pressure_bytes{level="soft"} 800000
+omlx_memory_pressure_bytes{level="hard"} 900000
+omlx_memory_pressure_enabled 1
+omlx_memory_pressure{level="ok"} 1
+omlx_model_loaded{model="llama-a"} 1
+omlx_model_loaded{model="m-null"} 1
+omlx_model_pinned{model="llama-a"} 1
+omlx_model_pinned{model="m-null"} 0
+omlx_model_loading{model="llama-a"} 1
+omlx_model_loading{model="m-null"} 0
+omlx_model_memory_bytes{model="llama-a",kind="actual"} 100000
+omlx_model_memory_bytes{model="m-null",kind="actual"} 3000
+omlx_model_memory_bytes{model="llama-a",kind="estimated"} 200000
+omlx_model_memory_bytes{model="m-null",kind="estimated"} 4000
+omlx_model_requests{model="llama-a",kind="active"} 2
+omlx_model_requests{model="m-null",kind="active"} 0
+omlx_model_requests{model="llama-a",kind="waiting"} 1
+omlx_model_requests{model="m-null",kind="waiting"} 0
+omlx_model_idle_seconds{model="llama-a"} 1.5
+omlx_model_ttl_remaining_seconds{model="m-null"} 60.5
 `
 
 func TestEscapeLabelValue(t *testing.T) {
@@ -290,6 +409,79 @@ func TestLoadFileConfig(t *testing.T) {
 	}
 }
 
+func TestUsageModelsDualForm(t *testing.T) {
+	var m usageModels
+	if err := json.Unmarshal([]byte(`{"a":{"requests":1},"b":{"requests":2}}`), &m); err != nil {
+		t.Fatalf("map form: %v", err)
+	}
+	if len(m.byID) != 2 || m.byID["b"].Requests != 2 {
+		t.Errorf("map form: got %+v", m.byID)
+	}
+	if err := json.Unmarshal([]byte(`[{"model_id":"a","requests":5},{"model_id":"b","requests":6,"generation_tps":null}]`), &m); err != nil {
+		t.Fatalf("array form: %v", err)
+	}
+	if len(m.byID) != 2 || m.byID["a"].Requests != 5 {
+		t.Errorf("array form: got %+v", m.byID)
+	}
+	if err := json.Unmarshal([]byte(`[{"model_id":5}]`), &m); err == nil {
+		t.Error("garbage models: want error")
+	}
+	// Discrimination edge cases (refactors of the two-pass decode must not
+	// silently pass): empty forms decode to an empty map, null to nil.
+	for _, body := range []string{`{}`, `[]`, `null`} {
+		var mm usageModels
+		if err := json.Unmarshal([]byte(body), &mm); err != nil {
+			t.Errorf("%s: unexpected error %v", body, err)
+		}
+		if len(mm.byID) != 0 {
+			t.Errorf("%s: got %+v, want empty", body, mm.byID)
+		}
+	}
+	// A map literally keyed "model_id" is the map form, not an array entry.
+	var mm usageModels
+	if err := json.Unmarshal([]byte(`{"model_id":{"requests":3}}`), &mm); err != nil {
+		t.Fatalf(`"model_id" key: %v`, err)
+	}
+	if mm.byID["model_id"].Requests != 3 {
+		t.Errorf(`"model_id" key: got %+v`, mm.byID)
+	}
+	// Array entries with empty model_id are skipped (never emit model="").
+	if err := json.Unmarshal([]byte(`[{"requests":1},{"model_id":"a","requests":2}]`), &mm); err != nil {
+		t.Fatalf("empty model_id: %v", err)
+	}
+	if len(mm.byID) != 1 || mm.byID["a"].Requests != 2 {
+		t.Errorf("empty model_id: got %+v, want only a=2", mm.byID)
+	}
+}
+
+func TestRenderFamilyHelpSurvivesNullKind(t *testing.T) {
+	// Only the completion kind is present, and its table entry carries no
+	// help; the family header must still take the family's real help.
+	got := render(config{window: "90d"}, []fetchResult{
+		okResult(targetStatsAlltime, `{"total_completion_tokens":5}`),
+	})
+	if !strings.Contains(got, "# HELP omlx_tokens_total Tokens served per kind") {
+		t.Errorf("family help lost when the help-carrying kind was null-omitted:\n%s", got)
+	}
+	if strings.Contains(got, "# HELP omlx_tokens_total \n") {
+		t.Errorf("empty HELP line emitted")
+	}
+}
+
+func TestRenderDuplicateModelIDsCollapse(t *testing.T) {
+	// Duplicate upstream IDs must never emit duplicate series (strict
+	// scrapers reject the whole exposition); last entry wins.
+	got := render(config{window: "90d"}, []fetchResult{
+		okResult(targetActivity, `{"models":[{"id":"m","pinned":false},{"id":"m","pinned":true}]}`),
+	})
+	if n := strings.Count(got, "omlx_model_loaded{model=\"m\"} 1"); n != 1 {
+		t.Errorf("duplicate model_loaded series: %d\n%s", n, got)
+	}
+	if !strings.Contains(got, "omlx_model_pinned{model=\"m\"} 1") {
+		t.Errorf("last-wins not honored:\n%s", got)
+	}
+}
+
 func TestPick(t *testing.T) {
 	if got := pick("", "b", "c"); got != "b" {
 		t.Errorf("pick: got %q, want b", got)
@@ -335,6 +527,29 @@ const usageJSON = `{"enabled":true,"range":"%s","totals":{},"models":{` +
 	`"prefill_seconds":1.5,"generation_seconds":2.25,"request_seconds":4,"timed_requests":6,` +
 	`"cache_efficiency":0.3,"generation_tps":8.889,"prefill_tps":66.67,"average_request_seconds":0.5}}}`
 
+// Pinned stats/activity fixtures for the golden (shapes from schemas.go;
+// unknown-engine must not leak a label; nulls must omit series).
+const statsJSON = `{"total_requests":4321,"total_prompt_tokens":1000000,"total_completion_tokens":25000,` +
+	`"total_cached_tokens":900000,"cache_efficiency":90.5,"avg_prefill_tps":600.5,"avg_generation_tps":40.25,` +
+	`"uptime_seconds":3600.5,"host":"127.0.0.1","port":18000,"api_key_set":true,` +
+	`"engines":{"mlx":{"name":"mlx","version":"0.31.0"},"mlx-lm":{"name":"mlx-lm","version":"0.26.1"},"unknown-engine":{"version":"9"}},` +
+	`"active_models":{"models":[]},` +
+	`"runtime_cache":{"models":[` +
+	`{"id":"llama-a","hits":2860,"misses":4,"evictions":100,"saves":219,"loads":2860,"errors":0,` +
+	`"indexed_blocks":102,"total_size_bytes":138750463464,"max_size_bytes":214748364800,` +
+	`"hot_cache_size_bytes":8385913728,"hot_cache_entries":1,` +
+	`"cache_rates":{"windows":{"5m":{"prefix_hit_rate":1.0}},"cumulative":{"prefix_hits":196,"prefix_misses":2,"prefix_tokens_saved":22574352}}},` +
+	`{"id":"q \"x\"/y","hits":10}]}}`
+
+const activityJSON = `{"models":[` +
+	`{"id":"llama-a","estimated_size":200000,"actual_size":100000,"pinned":true,"is_loading":true,` +
+	`"active_requests":2,"waiting_requests":1,"idle_seconds":1.5,"ttl_remaining_seconds":null},` +
+	`{"id":"m-null","estimated_size":4000,"actual_size":3000,"pinned":false,"is_loading":false,` +
+	`"active_requests":0,"waiting_requests":0,"idle_seconds":null,"ttl_remaining_seconds":60.5}],` +
+	`"model_memory_used":43000,"model_memory_max":1000000,` +
+	`"memory_pressure":{"enabled":true,"current_bytes":43000,"soft_bytes":800000,"hard_bytes":900000,"pressure_level":"ok"},` +
+	`"total_active_requests":2,"total_waiting_requests":1}`
+
 func okResult(target, body string) fetchResult {
 	return fetchResult{target: target, body: []byte(body), status: 200, ok: true}
 }
@@ -344,8 +559,8 @@ func TestRenderGolden(t *testing.T) {
 	results := []fetchResult{
 		okResult(targetUsageWindow, fmt.Sprintf(usageJSON, "90d")),
 		okResult(targetUsageToday, fmt.Sprintf(usageJSON, "today")),
-		okResult(targetStatsAlltime, `{"a":1}`),
-		okResult(targetActivity, `{"a":1}`),
+		okResult(targetStatsAlltime, statsJSON),
+		okResult(targetActivity, activityJSON),
 	}
 	got := render(c, results)
 	if !strings.HasPrefix(got, "# HELP omlx_collector_build_info") {

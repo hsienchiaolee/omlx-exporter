@@ -73,3 +73,10 @@ gofmt -l . && go vet ./... && go test -race ./... && go build ./... && ./test/sm
 - Cut a release: `git tag vX.Y.Z && git push origin vX.Y.Z` then
   `gh release create vX.Y.Z --generate-notes`. Feature → minor, fixes → patch
   (0.x.y ordering discipline: e.g. new metric families = 0.3.0).
+- Homebrew: the `hsienchiaolee/homebrew-tap` formula is bumped automatically on
+  full releases by `bump-tap.yml` (needs the `HOMEBREW_TAP_TOKEN` repo secret;
+  skipped without it). Manual fallback: `brew bump-formula-pr
+  --tap=hsienchiaolee/homebrew-tap omlx-exporter`. Formula changes (not version
+  bumps) go directly in the tap repo; the formula must keep passing
+  `brew services info omlx-exporter` (Homebrew Service DSL uses
+  `error_log_path`, not `error_path`) and `brew test omlx-exporter`.

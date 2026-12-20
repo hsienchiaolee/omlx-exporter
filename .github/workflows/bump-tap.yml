@@ -1,0 +1,45 @@
+name: Bump Homebrew tap
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  bump:
+    # Full releases only (not RCs); requires a fine-grained PAT
+    # (contents:read/write on hsienchiaolee/homebrew-tap only) set as the
+    # repo secret HOMEBREW_TAP_TOKEN. Without the secret the job is skipped,
+    # so releases never fail because of the tap.
+    if: ${{ !github.event.release.prerelease && secrets.HOMEBREW_TAP_TOKEN != '' }}
+    runs-on: ubuntu-latest
+    env:
+      TAP_REPO: hsienchiaolee/homebrew-tap
+      FORMULA: Formula/omlx-exporter.rb
+    steps:
+      - name: Update formula url + sha256
+        env:
+          GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          # Verify the archive shape before hashing (a transient HTML error
+          # page must never become the formula sha).
+          curl -fsSL "https://github.com/$GITHUB_REPOSITORY/archive/refs/tags/$TAG.tar.gz" -o src.tar.gz
+          gzip -t src.tar.gz
+          sha=$(sha256sum src.tar.gz | cut -d' ' -f1)
+          gh api "repos/$TAP_REPO/contents/$FORMULA" --jq .content | base64 -d > formula.rb
+          blob=$(gh api "repos/$TAP_REPO/contents/$FORMULA" --jq .sha)
+          sed -i -E "s#^  url \"https://github.com/$GITHUB_REPOSITORY/archive/refs/tags/[^\"]+\"#  url \"https://github.com/$GITHUB_REPOSITORY/archive/refs/tags/$TAG.tar.gz\"#" formula.rb
+          sed -i -E "s#^  sha256 \"[^\"]+\"#  sha256 \"$sha\"#" formula.rb
+          grep -q "refs/tags/$TAG.tar.gz" formula.rb
+          grep -q "sha256 \"$sha\"" formula.rb
+          gh api -X PUT "repos/$TAP_REPO/contents/$FORMULA" \
+            -f message="omlx-exporter $TAG" \
+            -f "committer[name]=github-actions[bot]" \
+            -f "committer[email]=41898282+github-actions[bot]@users.noreply.github.com" \
+            -f content="$(base64 -w0 formula.rb)" \
+            -f sha="$blob" \
+            --jq '.commit.sha'

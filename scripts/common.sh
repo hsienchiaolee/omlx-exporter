@@ -11,12 +11,20 @@ run() { # print, then execute (dry-run prints only)
   if [[ $DRY_RUN -eq 0 ]]; then "$@"; fi
 }
 
+keychain_service() { # config file's keychainService wins, mirroring the exporter
+  local f="${XDG_CONFIG_HOME:-$HOME/.config}/omlx-exporter/config.json" svc=""
+  if [[ -f "$f" ]]; then
+    svc=$(grep -o '"keychainService"[[:space:]]*:[[:space:]]*"[^"]*"' "$f" | head -1 | sed 's/.*"\([^"]*\)"$/\1/')
+  fi
+  printf '%s' "${svc:-$KEYCHAIN_SERVICE}"
+}
+
 keychain_lookup() { # succeeds iff a usable key exists in the Keychain
   # Mirrors the exporter: same binary path and account (with the same fallback).
   [[ -x /usr/bin/security ]] || return 1
   local acct key
   acct="${USER:-$(id -un)}"
-  key=$(/usr/bin/security find-generic-password -s "$KEYCHAIN_SERVICE" -a "$acct" -w 2>/dev/null) || return 1
+  key=$(/usr/bin/security find-generic-password -s "$(keychain_service)" -a "$acct" -w 2>/dev/null) || return 1
   [[ -n "$key" ]]
 }
 
@@ -32,6 +40,7 @@ secret_gate() { # accept $ENVFILE (mode 600, non-empty key) or a Keychain item
   fi
   if keychain_lookup; then
     GATE_MODE=keychain
+    KEYCHAIN_SERVICE=$(keychain_service)
     echo "secret gate: OK (Keychain item \"$KEYCHAIN_SERVICE\" for $(id -un))"
     return
   fi

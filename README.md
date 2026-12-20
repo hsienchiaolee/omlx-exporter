@@ -105,6 +105,10 @@ key; sourcing is the correct pattern for it.)
 fields, implement the mapping in the TODO block, add the pinned shape to
 `test/mock/main.go`, and assert the new `*_total` counter series in `test/smoke.sh`.
 
+Inspect captures before sharing them: oMLX ≤ 0.8.2 embedded the main API key in
+plaintext in `stats` responses (upstream `jundot/omlx` #5491, fixed in later
+releases). The exporter itself never exposes response bodies.
+
 ## Development
 
 ```sh

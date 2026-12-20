@@ -141,7 +141,7 @@ check line prefixed `ok:` (a `skip:` line appears when promtool isn't installed)
 final `SMOKE TEST PASSED`; failures print `FAIL: <desc>` with the offending pattern.
 If promtool is installed, the exposition is piped through `promtool check metrics`.
 
-## Install (macOS, from a release)
+## Install (macOS)
 
 One-time: store the main API key in the macOS Keychain (the exporter finds it
 automatically; you'll be prompted for the key, and it never touches a file or git;
@@ -163,22 +163,32 @@ echo 'OMLX_ADMIN_KEY=<main-api-key>' > ~/.omlx/collector.env
 keeping the key out of your shell history, create the file with an editor
 containing the single line `OMLX_ADMIN_KEY=<main-api-key>`.
 
-Then install from the latest GitHub release (needs the `gh` CLI logged in, since
-the repo is private):
+Pick one install path (both run the same exporter on `:9101`):
+
+**Homebrew** — builds from source; `brew services` runs it at login:
+
+```sh
+brew tap hsienchiaolee/tap
+brew install omlx-exporter
+brew services start omlx-exporter
+curl -s 127.0.0.1:9101/metrics | head
+```
+
+**Install script** — prebuilt binary from GitHub releases (checksum-verified)
+plus its own LaunchAgent. Re-run any time to upgrade to the latest release;
+add `--version v0.2.0` to pin:
 
 ```sh
 d=$(mktemp -d)
-for f in common.sh install.sh; do
-  gh api -H 'Accept: application/vnd.github.raw' \
-    "repos/hsienchiaolee/omlx-exporter/contents/scripts/$f" >"$d/$f"
-done
+base="https://raw.githubusercontent.com/hsienchiaolee/omlx-exporter/main/scripts"
+curl -fsSL "$base/common.sh"  -o "$d/common.sh"
+curl -fsSL "$base/install.sh" -o "$d/install.sh"
 bash "$d/install.sh" --dry-run   # preview; drop --dry-run to install
 ```
 
 `install.sh` picks the darwin binary for this Mac's arch, verifies the release's
 SHA-256, installs to `~/.local/bin/omlx-exporter`, sets up the LaunchAgent, and
-confirms `127.0.0.1:9101/metrics` answers. Re-run the same command to upgrade.
-Add `--version v0.1.0` to pin a tag.
+confirms `127.0.0.1:9101/metrics` answers.
 
 ## Deploy from a clone (development)
 

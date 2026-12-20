@@ -1,6 +1,9 @@
 # Shared install/launch helpers for scripts/deploy.sh and scripts/install.sh.
 # Source AFTER setting: DRY_RUN BIN ENVFILE LABEL PLIST LOG DOMAIN.
 
+KEYCHAIN_SERVICE="omlx-exporter" # matches main.go keychainService
+GATE_MODE=file                   # file | keychain, set by secret_gate
+
 fail() { echo "${PROG:-deploy}: $*" >&2; exit 1; }
 
 run() { # print, then execute (dry-run prints only)
@@ -8,24 +11,50 @@ run() { # print, then execute (dry-run prints only)
   if [[ $DRY_RUN -eq 0 ]]; then "$@"; fi
 }
 
-secret_gate() { # the operator creates $ENVFILE; refuse otherwise
-  [[ -f "$ENVFILE" ]] || fail "$ENVFILE does not exist. Create it, e.g.:
-  mkdir -p ~/.omlx && umask 077 && \
+keychain_lookup() { # succeeds iff a usable key exists in the Keychain
+  # Mirrors the exporter: same binary path and account (with the same fallback).
+  [[ -x /usr/bin/security ]] || return 1
+  local acct key
+  acct="${USER:-$(id -un)}"
+  key=$(/usr/bin/security find-generic-password -s "$KEYCHAIN_SERVICE" -a "$acct" -w 2>/dev/null) || return 1
+  [[ -n "$key" ]]
+}
+
+secret_gate() { # accept $ENVFILE (mode 600, non-empty key) or a Keychain item
+  if [[ -f "$ENVFILE" ]]; then
+    local perms
+    perms=$(stat -f '%Lp' "$ENVFILE")
+    [[ "$perms" == "600" ]] || fail "$ENVFILE is mode $perms; it must be chmod 600. Run: chmod 600 $ENVFILE"
+    grep -Eq '^(export[[:space:]]+)?OMLX_ADMIN_KEY=.+' "$ENVFILE" \
+      || fail "$ENVFILE does not define a non-empty OMLX_ADMIN_KEY (the gate requires it; the exporter can also read the key from the macOS Keychain, but the install check requires one working source)"
+    echo "secret gate: OK ($ENVFILE, mode 600, OMLX_ADMIN_KEY present)"
+    return
+  fi
+  if keychain_lookup; then
+    GATE_MODE=keychain
+    echo "secret gate: OK (Keychain item \"$KEYCHAIN_SERVICE\" for $(id -un))"
+    return
+  fi
+  fail "$ENVFILE does not exist and no Keychain item \"$KEYCHAIN_SERVICE\" was found. Create one:
+  Keychain (recommended): security add-generic-password -U -a \"\$USER\" -s $KEYCHAIN_SERVICE -w
+  File: mkdir -p ~/.omlx && umask 077 && \
   printf 'OMLX_ADMIN_KEY=%q\n' '<main-api-key>' > $ENVFILE
 The key never enters git and is never passed as a process arg."
-  local perms
-  perms=$(stat -f '%Lp' "$ENVFILE")
-  [[ "$perms" == "600" ]] || fail "$ENVFILE is mode $perms; it must be chmod 600. Run: chmod 600 $ENVFILE"
-  grep -Eq '^(export[[:space:]]+)?OMLX_ADMIN_KEY=.+' "$ENVFILE" \
-    || fail "$ENVFILE does not define a non-empty OMLX_ADMIN_KEY (the gate requires it; the exporter can also read OMLX_ADMIN_KEY_FILE at runtime, but the install check requires the key to be present)"
-  echo "secret gate: OK ($ENVFILE, mode 600, OMLX_ADMIN_KEY present)"
 }
 
 write_plist() {
   run mkdir -p "$(dirname "$PLIST")" "$HOME/Library/Logs"
   if [[ $DRY_RUN -eq 1 ]]; then
-    echo "+ write $PLIST (KeepAlive; logs to $LOG; env loaded from $ENVFILE)"
+    echo "+ write $PLIST (KeepAlive; logs to $LOG; key from $([[ $GATE_MODE == keychain ]] && echo "Keychain item $KEYCHAIN_SERVICE" || echo "env file $ENVFILE"))"
   else
+    local program
+    if [[ "$GATE_MODE" == "keychain" ]]; then
+      program="    <string>$BIN</string>"
+    else
+      program="    <string>/bin/zsh</string>
+    <string>-c</string>
+    <string>set -a; . \"$ENVFILE\"; set +a; exec \"$BIN\"</string>"
+    fi
     cat > "$PLIST" <<PLIST_EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -35,9 +64,7 @@ write_plist() {
   <string>$LABEL</string>
   <key>ProgramArguments</key>
   <array>
-    <string>/bin/zsh</string>
-    <string>-c</string>
-    <string>set -a; . "$ENVFILE"; set +a; exec "$BIN"</string>
+$program
   </array>
   <key>KeepAlive</key>
   <true/>
@@ -79,7 +106,7 @@ verify_metrics() {
     printf '%s\n' "$body" | head -n 20 || true
     echo "== deployed: $LABEL${BUILD:+ (build $BUILD)}, scrape http://127.0.0.1:9101/metrics =="
   else
-    echo "deploy: 127.0.0.1:9101/metrics not answering; recent log lines:" >&2
+    echo "${PROG:-deploy}: 127.0.0.1:9101/metrics not answering; recent log lines:" >&2
     tail -n 30 "$LOG" >&2 || true
     exit 1
   fi

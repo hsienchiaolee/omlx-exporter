@@ -8,8 +8,9 @@
 #   bash install.sh --dry-run         print what would be done, change nothing
 #
 # The repo is private, so downloads need GitHub auth: the `gh` CLI on PATH,
-# logged in (brew install gh && gh auth login). macOS only. Requires the
-# operator-created secret file ~/.omlx/collector.env (chmod 600, containing
+# logged in (brew install gh && gh auth login). macOS only. Requires the main
+# API key in the macOS Keychain (security add-generic-password -a "$USER"
+# -s omlx-exporter -w) or in ~/.omlx/collector.env (chmod 600, containing
 # OMLX_ADMIN_KEY). The key never appears in process args.
 set -euo pipefail
 
@@ -24,17 +25,16 @@ DOMAIN="gui/$(id -u)"
 
 DRY_RUN=0
 TAG=""
+# shellcheck source=common.sh
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/common.sh" # provides fail()
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --version) TAG="${2:?--version needs a tag, e.g. v0.1.0}"; shift 2 ;;
     --dry-run) DRY_RUN=1; shift ;;
-    -h|--help) sed -n '2,13p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,14p' "$0"; exit 0 ;;
     *) fail "unknown argument: $1 (see --help)" ;;
   esac
 done
-
-# shellcheck source=common.sh
-. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/common.sh"
 
 TMP=$(mktemp -d "${TMPDIR:-/tmp}/omlx-install.XXXXXX")
 trap 'rm -rf "$TMP"' EXIT

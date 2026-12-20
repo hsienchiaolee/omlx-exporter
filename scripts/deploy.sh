@@ -6,9 +6,10 @@
 #   ./scripts/deploy.sh            install
 #   ./scripts/deploy.sh --dry-run  print what would be done, change nothing
 #
-# Requires: go on PATH, git (for the build stamp), and the operator-created
-# secret file ~/.omlx/collector.env (chmod 600, containing OMLX_ADMIN_KEY).
-# The key never enters git and never appears in process args.
+# Requires: go on PATH, git (for the build stamp), and the main API key in
+# the macOS Keychain (service "omlx-exporter") or in ~/.omlx/collector.env
+# (chmod 600, containing OMLX_ADMIN_KEY). The key never enters git and never
+# appears in process args.
 set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -22,7 +23,7 @@ DOMAIN="gui/$(id -u)"
 DRY_RUN=0
 if [[ "${1:-}" == "--dry-run" ]]; then DRY_RUN=1; fi
 if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
-  sed -n '2,11p' "$0"; exit 0
+  sed -n '2,12p' "$0"; exit 0
 fi
 
 # shellcheck source=common.sh

@@ -222,22 +222,6 @@ omlx_usage_window_generation_tps{model="llama-3.1-70b",window="today"} 16.386
 # gpt-oss-20b has null speed fields upstream -> no seconds/tps/efficiency series
 ```
 
-## Releases
-
-CI (`.github/workflows/ci.yml`) runs the full gate — gofmt, vet, race-enabled unit
-tests, build, and the loopback smoke test — on every push, PR, and `v*` tag (so
-release candidates are tested). On any published GitHub release, including
-prereleases, `.github/workflows/release.yml` builds macOS binaries for arm64 and
-amd64 (build stamp = commit SHA) and uploads
-`omlx-exporter_<tag>_darwin_<arch>.tar.gz` + `.sha256` assets to the release.
-
-Cut a release by pushing a tag and publishing it, e.g.:
-
-```sh
-git tag v0.1.0-rc1 && git push origin v0.1.0-rc1
-gh release create v0.1.0-rc1 --prerelease --generate-notes
-```
-
 ## License
 
 MIT — see [LICENSE](LICENSE).

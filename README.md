@@ -7,8 +7,10 @@ loopback, and exposes Prometheus text-format metrics on `:9101/metrics`.
 ## Security posture
 
 - **The main API key is required for `/admin/api/*`** (subkeys get 401). It is read from
-  the `OMLX_ADMIN_KEY` env var or a file path in `OMLX_ADMIN_KEY_FILE` (whitespace
-  trimmed). It is **never** accepted as a process arg and **never** logged.
+  the `OMLX_ADMIN_KEY` env var, the macOS Keychain (generic password, service
+  `omlx-exporter`, current user — auto-detected, no configuration), or a file path in
+  `OMLX_ADMIN_KEY_FILE` (values from all sources are whitespace-trimmed). It is
+  **never** accepted as a process arg and **never** logged.
 - **Loopback-only polling:** the exporter refuses to start if `--omlx` points at a
   non-loopback host. The key only ever crosses the loopback interface.
 - **`/metrics` has no auth.** The private LAN/VPN is the access control; expose
@@ -27,10 +29,17 @@ loopback, and exposes Prometheus text-format metrics on `:9101/metrics`.
 | `--timeout` | `10s` | per-scrape upstream fetch timeout |
 | `--dump` | — | print raw pretty JSON for `usage\|today\|stats\|activity\|status\|device-info` and exit |
 
-Key: env `OMLX_ADMIN_KEY`, or env `OMLX_ADMIN_KEY_FILE` pointing at a file (chmod 600)
-whose trimmed contents are the bare key. If both are set, `OMLX_ADMIN_KEY` wins when
-non-empty. Redirects are followed only while every hop stays loopback; a redirect
-off-loopback is not followed (the target reports down).
+Key sources, in precedence order: `OMLX_ADMIN_KEY` env var (explicit override) →
+macOS Keychain item (the recommended store on macOS; seed or rotate with
+`security add-generic-password -U -a "$USER" -s omlx-exporter -w`) →
+`OMLX_ADMIN_KEY_FILE` pointing at a file (chmod 600) whose trimmed contents are the
+bare key. One note: an SSH login does not itself unlock the login keychain — if no
+console session has unlocked it, remote runs (`--dump`, manual) fall back to the env
+var/file. At runtime the Keychain outranks the env file, so rotating the key means
+re-running the command above, not editing `collector.env`. The `OMLX_ADMIN_KEY`
+name is historical — the value is always oMLX's
+**main API key**. Redirects are followed only while every hop stays loopback; a
+redirect off-loopback is not followed (the target reports down).
 
 Per scrape the exporter fetches, **concurrently** and with `Authorization: Bearer <key>`,
 with the `--timeout` budget:
@@ -83,13 +92,14 @@ marked block, `TODO(pinned-cumulative-mapping)` in `main.go` (find it with
 Workflow, run on the deployment host against the deployed build:
 
 ```sh
-set -a; . ~/.omlx/collector.env; set +a
 ~/.local/bin/omlx-exporter --dump stats > stats.pin.json
 # same for: activity, status, device-info, usage, today
 ```
 
-(Do not point `OMLX_ADMIN_KEY_FILE` at `collector.env` — it is a shell-env file, not a
-bare key; sourcing it is the correct pattern, as the LaunchAgent does.)
+With the key in the Keychain nothing else is needed. With the env-file store,
+source it first (`set -a; . ~/.omlx/collector.env; set +a`). (Do not point
+`OMLX_ADMIN_KEY_FILE` at `collector.env` — it is a shell-env file, not a bare
+key; sourcing is the correct pattern for it.)
 
 `--dump` prints raw pretty JSON and exits. Capture the bodies, confirm the cumulative
 fields, implement the mapping in the TODO block, add the pinned shape to
@@ -114,12 +124,18 @@ If promtool is installed, the exposition is piped through `promtool check metric
 
 ## Install (macOS, from a release)
 
-One-time: create the secret file (the key never enters git):
+One-time: store the main API key in the macOS Keychain (the exporter finds it
+automatically; you'll be prompted for the key, and it never touches a file or git;
+re-run the same command later to rotate it):
 
 ```sh
-mkdir -p ~/.omlx && umask 077
-printf 'OMLX_ADMIN_KEY=%q\n' '<main-api-key>' > ~/.omlx/collector.env
+security add-generic-password -U -a "$USER" -s omlx-exporter -w
 ```
+
+(Prefer a file? `mkdir -p ~/.omlx && umask 077`, then
+`printf 'OMLX_ADMIN_KEY=%q\n' '<main-api-key>' > ~/.omlx/collector.env` — a useful
+fallback for remote sessions, where an SSH-only login leaves the login keychain
+locked.)
 
 Then install from the latest GitHub release (needs the `gh` CLI logged in, since
 the repo is private):
@@ -143,13 +159,15 @@ Add `--version v0.1.0` to pin a tag.
 For testing unreleased changes on the host: `./scripts/deploy.sh [--dry-run]`
 builds the working tree (requires `go` on PATH, run from a git clone; build stamp
 = git short SHA, `-dirty` when uncommitted), then runs the same install/launch
-plumbing as `install.sh` (shared in `scripts/common.sh`): secret gate
-(`~/.omlx/collector.env` must exist, mode 600, define `OMLX_ADMIN_KEY`), binary to
-`~/.local/bin`, LaunchAgent `~/Library/LaunchAgents/com.local-llm.omlx-exporter.plist`
-(`KeepAlive`, logs appended to `~/Library/Logs/omlx-exporter.log`, program
+plumbing as `install.sh` (shared in `scripts/common.sh`): secret gate (accepts the
+`omlx-exporter` Keychain item, or `~/.omlx/collector.env` mode 600 defining
+`OMLX_ADMIN_KEY`), binary to `~/.local/bin`, LaunchAgent
+`~/Library/LaunchAgents/com.local-llm.omlx-exporter.plist` (`KeepAlive`, logs
+appended to `~/Library/Logs/omlx-exporter.log`; Keychain mode runs the binary
+directly, file mode runs
 `/bin/zsh -c 'set -a; . "$HOME/.omlx/collector.env"; set +a; exec "$HOME/.local/bin/omlx-exporter"'`
-— env loaded inside zsh so the key never enters process args),
-`launchctl bootout`/`bootstrap`/`kickstart`, then a scrape check.
+so the key never enters process args), `launchctl bootout`/`bootstrap`/`kickstart`,
+then a scrape check.
 
 Uninstall (both paths):
 

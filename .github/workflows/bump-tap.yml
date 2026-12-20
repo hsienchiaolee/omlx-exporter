@@ -3,17 +3,42 @@ name: Bump Homebrew tap
 on:
   release:
     types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to bump the formula to (e.g. v0.3.0)
+        required: true
+        type: string
 
 permissions:
   contents: read
 
 jobs:
-  bump:
+  gate:
     # Full releases only (not RCs); requires a fine-grained PAT
     # (contents:read/write on hsienchiaolee/homebrew-tap only) set as the
-    # repo secret HOMEBREW_TAP_TOKEN. Without the secret the job is skipped,
-    # so releases never fail because of the tap.
-    if: ${{ !github.event.release.prerelease && secrets.HOMEBREW_TAP_TOKEN != '' }}
+    # repo secret HOMEBREW_TAP_TOKEN. The secrets context is unavailable in
+    # job-level if, so the presence check runs as a step and the bump job
+    # consumes it via a job output. Without the secret, bump is skipped, so
+    # releases never fail because of the tap.
+    runs-on: ubuntu-latest
+    outputs:
+      bump: ${{ steps.check.outputs.bump }}
+    steps:
+      - id: check
+        env:
+          TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          PRERELEASE: ${{ github.event.release.prerelease }}
+        run: |
+          if [ "$PRERELEASE" != "true" ] && [ -n "$TOKEN" ]; then
+            echo "bump=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "bump=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  bump:
+    needs: gate
+    if: needs.gate.outputs.bump == 'true'
     runs-on: ubuntu-latest
     env:
       TAP_REPO: hsienchiaolee/homebrew-tap
@@ -22,9 +47,15 @@ jobs:
       - name: Update formula url + sha256
         env:
           GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
-          TAG: ${{ github.ref_name }}
+          # release events carry the tag on the event payload; workflow.ref
+          # there is the default branch, never the tag.
+          TAG: ${{ github.event.release.tag_name || github.event.inputs.tag }}
         run: |
           set -euo pipefail
+          case "$TAG" in
+            v[0-9]*) ;;
+            *) echo "bad tag: '$TAG'" >&2; exit 1 ;;
+          esac
           # Verify the archive shape before hashing (a transient HTML error
           # page must never become the formula sha).
           curl -fsSL "https://github.com/$GITHUB_REPOSITORY/archive/refs/tags/$TAG.tar.gz" -o src.tar.gz

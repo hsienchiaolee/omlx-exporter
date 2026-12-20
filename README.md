@@ -157,13 +157,17 @@ releases). The exporter itself never exposes response bodies.
 ## Development
 
 ```sh
-gofmt -l . && go vet ./... && go test ./... && go build -o omlx-exporter .
+gofmt -l . && go vet ./... && golangci-lint run && go test ./... && go build -o omlx-exporter .
 ./test/smoke.sh
 ```
 
+`golangci-lint` is a dev tool (not a module dependency): `.golangci.yml` pins
+the style gate — line length 120 plus the standard linter set.
+
 `go test ./...` runs the unit tier (`main_test.go`); after intentional exposition
 changes, regenerate the golden body with
-`UPDATE_GOLDEN=gold.txt go test -run TestRenderGolden`.
+`UPDATE_GOLDEN=testdata/golden.txt go test -run TestRenderGolden` and review
+its `git diff`.
 
 `test/smoke.sh` runs the compiled exporter against a Go mock of the admin API
 (loopback only, no network) and exits non-zero on any failure. Success contract: every

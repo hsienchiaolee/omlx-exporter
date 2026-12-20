@@ -89,24 +89,39 @@ func nullFloatGauge(get func(usageAggregate) *float64) func(usageAggregate) (str
 
 const gaugeRolling = "GAUGE: rolling-window sums shrink; never use increase()."
 
+// Window family help strings (see the rolling-gauge rule above).
+const (
+	helpWindowRequests = "Requests in the window per model. " + gaugeRolling
+	helpWindowTimed    = "Requests with timing data in the window per model. " + gaugeRolling
+	helpWindowCacheEff = "cached_tokens/prompt_tokens in the window per model. " +
+		"GAUGE: rolling-window ratio; never use increase()."
+	helpWindowGenTPS = "sum(completion tokens)/sum(generation seconds) in the window per model. " +
+		"GAUGE: window mean; never use increase()."
+	helpWindowPrefillTPS = "sum(prompt tokens)/sum(prefill seconds) in the window per model. " +
+		"GAUGE: window mean; never use increase()."
+	helpWindowTokens = "Tokens in the window per model and kind " +
+		"(prompt includes cached; cached is a subset). " + gaugeRolling
+	helpWindowSeconds = "Seconds in the window per model and kind (prefill|generation|request). " + gaugeRolling
+)
+
 var windowMetrics = []windowMetric{
-	{name: "omlx_usage_window_requests", help: "Requests in the window per model. " + gaugeRolling,
+	{name: "omlx_usage_window_requests", help: helpWindowRequests,
 		pick: intGauge(func(a usageAggregate) int64 { return a.Requests })},
-	{name: "omlx_usage_window_timed_requests", help: "Requests with timing data in the window per model. " + gaugeRolling,
+	{name: "omlx_usage_window_timed_requests", help: helpWindowTimed,
 		pick: intGauge(func(a usageAggregate) int64 { return a.TimedRequests })},
-	{name: "omlx_usage_window_cache_efficiency", help: "cached_tokens/prompt_tokens in the window per model. GAUGE: rolling-window ratio; never use increase().",
+	{name: "omlx_usage_window_cache_efficiency", help: helpWindowCacheEff,
 		pick: nullFloatGauge(func(a usageAggregate) *float64 { return a.CacheEfficiency })},
-	{name: "omlx_usage_window_generation_tps", help: "sum(completion tokens)/sum(generation seconds) in the window per model. GAUGE: window mean; never use increase().",
+	{name: "omlx_usage_window_generation_tps", help: helpWindowGenTPS,
 		pick: nullFloatGauge(func(a usageAggregate) *float64 { return a.GenerationTPS })},
-	{name: "omlx_usage_window_prefill_tps", help: "sum(prompt tokens)/sum(prefill seconds) in the window per model. GAUGE: window mean; never use increase().",
+	{name: "omlx_usage_window_prefill_tps", help: helpWindowPrefillTPS,
 		pick: nullFloatGauge(func(a usageAggregate) *float64 { return a.PrefillTPS })},
-	{name: "omlx_usage_window_tokens", kind: "prompt", help: "Tokens in the window per model and kind (prompt includes cached; cached is a subset). " + gaugeRolling,
+	{name: "omlx_usage_window_tokens", kind: "prompt", help: helpWindowTokens,
 		pick: intGauge(func(a usageAggregate) int64 { return a.PromptTokens })},
 	{name: "omlx_usage_window_tokens", kind: "completion", help: "",
 		pick: intGauge(func(a usageAggregate) int64 { return a.CompletionTokens })},
 	{name: "omlx_usage_window_tokens", kind: "cached", help: "",
 		pick: intGauge(func(a usageAggregate) int64 { return a.CachedTokens })},
-	{name: "omlx_usage_window_seconds", kind: "prefill", help: "Seconds in the window per model and kind (prefill|generation|request). " + gaugeRolling,
+	{name: "omlx_usage_window_seconds", kind: "prefill", help: helpWindowSeconds,
 		pick: nullFloatGauge(func(a usageAggregate) *float64 { return a.PrefillSeconds })},
 	{name: "omlx_usage_window_seconds", kind: "generation", help: "",
 		pick: nullFloatGauge(func(a usageAggregate) *float64 { return a.GenerationSeconds })},
@@ -267,6 +282,46 @@ func boolP(p *bool) (string, bool) {
 
 const counterResets = "Cumulative since oMLX server start; resets on oMLX restart (increase() handles the reset)."
 
+// Family help strings, named so metric tables stay under the line-length
+// limit and each family's HELP text is single-sourced across its kind rows.
+const (
+	helpRequests = "Requests served. " + counterResets
+	helpTokens   = "Tokens served per kind (prompt includes cached; cached is a subset; " +
+		"served = prompt+completion). " + counterResets
+	helpUptime           = "Seconds since oMLX server start; resets on restart."
+	helpAvgPrefillTPS    = "Lifetime mean prefill throughput (tokens/s). GAUGE: lifetime mean; never use increase()."
+	helpAvgGenerationTPS = "Lifetime mean generation throughput (tokens/s). GAUGE: lifetime mean; never use increase()."
+	helpCacheEfficiency  = "Lifetime cache efficiency in percent (100*cached/prompt). GAUGE."
+	helpAPIKeySet        = "1 when oMLX has an API key configured."
+	helpServerInfo       = "Server identity and engine versions as labels; value is always 1."
+	helpKVHits           = "KV-cache lookup hits per model. " + counterResets
+	helpKVMisses         = "KV-cache lookup misses per model. " + counterResets
+	helpKVEvictions      = "KV-cache evictions per model. " + counterResets
+	helpKVSaves          = "KV-cache saves per model. " + counterResets
+	helpKVLoads          = "KV-cache loads per model. " + counterResets
+	helpKVErrors         = "KV-cache errors per model. " + counterResets
+	helpPrefixHits       = "Cumulative prefix-cache lookup hits per model. " + counterResets
+	helpPrefixMisses     = "Cumulative prefix-cache lookup misses per model. " + counterResets
+	helpPrefixSaved      = "Prompt tokens not re-prefilled thanks to the prefix cache, per model. " + counterResets
+	helpKVIndexed        = "KV-cache blocks currently indexed per model. GAUGE."
+	helpKVDisk           = "KV-cache on-disk cache bytes per model. GAUGE."
+	helpKVHotBytes       = "KV-cache hot (RAM) tier size in bytes per model. GAUGE."
+	helpKVHotEntries     = "KV-cache hot (RAM) tier entries per model. GAUGE."
+	helpModelLoaded      = "1 for each model currently loaded in oMLX (presence gauges: absent model = no series)."
+	helpModelPinned      = "1 when the model is pinned in memory."
+	helpModelLoading     = "1 while the model is loading."
+	helpModelMemory      = "Model memory footprint in bytes per model (actual|estimated). GAUGE."
+	helpModelRequests    = "Requests per model (active|waiting). GAUGE: instantaneous queue state."
+	helpModelIdle        = "Seconds the loaded model has been idle. GAUGE."
+	helpModelTTL         = "Seconds until the loaded model is unloaded (null = no TTL). GAUGE."
+	helpActiveRequests   = "Requests currently in flight across all models. GAUGE: instantaneous queue state."
+	helpWaitingRequests  = "Requests currently queued across all models. GAUGE: instantaneous queue state."
+	helpPoolBytes        = "oMLX model-memory pool in bytes (used|max). GAUGE."
+	helpPressureBytes    = "Memory-pressure governor: usage and thresholds in bytes (current|soft|hard). GAUGE."
+	helpPressureEnabled  = "1 when the memory-pressure governor is enabled."
+	helpPressureLevel    = "Memory-pressure level info metric: the active level has value 1."
+)
+
 // sample is one series sample. The zero value of value/ok means "omit":
 // null/absent upstream fields produce no line, never a zeroed one.
 type sample struct {
@@ -310,23 +365,23 @@ var statsScalars = []struct {
 	name, typ, help, kind string
 	pick                  func(*statsResponse) (string, bool)
 }{
-	{"omlx_requests_total", "counter", "Requests served. " + counterResets, "",
+	{"omlx_requests_total", "counter", helpRequests, "",
 		func(s *statsResponse) (string, bool) { return intP(s.TotalRequests) }},
-	{"omlx_tokens_total", "counter", "Tokens served per kind (prompt includes cached; cached is a subset; served = prompt+completion). " + counterResets, "prompt",
+	{"omlx_tokens_total", "counter", helpTokens, "prompt",
 		func(s *statsResponse) (string, bool) { return intP(s.TotalPromptTokens) }},
-	{"omlx_tokens_total", "counter", "Tokens served per kind (prompt includes cached; cached is a subset; served = prompt+completion). " + counterResets, "completion",
+	{"omlx_tokens_total", "counter", helpTokens, "completion",
 		func(s *statsResponse) (string, bool) { return intP(s.TotalCompletionTokens) }},
-	{"omlx_tokens_total", "counter", "Tokens served per kind (prompt includes cached; cached is a subset; served = prompt+completion). " + counterResets, "cached",
+	{"omlx_tokens_total", "counter", helpTokens, "cached",
 		func(s *statsResponse) (string, bool) { return intP(s.TotalCachedTokens) }},
-	{"omlx_uptime_seconds", "gauge", "Seconds since oMLX server start; resets on restart.", "",
+	{"omlx_uptime_seconds", "gauge", helpUptime, "",
 		func(s *statsResponse) (string, bool) { return floatP(s.UptimeSeconds) }},
-	{"omlx_avg_prefill_tps", "gauge", "Lifetime mean prefill throughput (tokens/s). GAUGE: lifetime mean; never use increase().", "",
+	{"omlx_avg_prefill_tps", "gauge", helpAvgPrefillTPS, "",
 		func(s *statsResponse) (string, bool) { return floatP(s.AvgPrefillTPS) }},
-	{"omlx_avg_generation_tps", "gauge", "Lifetime mean generation throughput (tokens/s). GAUGE: lifetime mean; never use increase().", "",
+	{"omlx_avg_generation_tps", "gauge", helpAvgGenerationTPS, "",
 		func(s *statsResponse) (string, bool) { return floatP(s.AvgGenerationTPS) }},
-	{"omlx_cache_efficiency", "gauge", "Lifetime cache efficiency in percent (100*cached/prompt). GAUGE.", "",
+	{"omlx_cache_efficiency", "gauge", helpCacheEfficiency, "",
 		func(s *statsResponse) (string, bool) { return floatP(s.CacheEfficiency) }},
-	{"omlx_api_key_set", "gauge", "1 when oMLX has an API key configured.", "",
+	{"omlx_api_key_set", "gauge", helpAPIKeySet, "",
 		func(s *statsResponse) (string, bool) { return boolP(s.APIKeySet) }},
 }
 
@@ -352,33 +407,33 @@ var cacheModelMetrics = []struct {
 	name, typ, help, kind string
 	pick                  func(cacheModel) (string, bool)
 }{
-	{"omlx_kv_cache_hits_total", "counter", "KV-cache lookup hits per model. " + counterResets, "",
+	{"omlx_kv_cache_hits_total", "counter", helpKVHits, "",
 		func(m cacheModel) (string, bool) { return intP(m.Hits) }},
-	{"omlx_kv_cache_misses_total", "counter", "KV-cache lookup misses per model. " + counterResets, "",
+	{"omlx_kv_cache_misses_total", "counter", helpKVMisses, "",
 		func(m cacheModel) (string, bool) { return intP(m.Misses) }},
-	{"omlx_kv_cache_evictions_total", "counter", "KV-cache evictions per model. " + counterResets, "",
+	{"omlx_kv_cache_evictions_total", "counter", helpKVEvictions, "",
 		func(m cacheModel) (string, bool) { return intP(m.Evictions) }},
-	{"omlx_kv_cache_saves_total", "counter", "KV-cache saves per model. " + counterResets, "",
+	{"omlx_kv_cache_saves_total", "counter", helpKVSaves, "",
 		func(m cacheModel) (string, bool) { return intP(m.Saves) }},
-	{"omlx_kv_cache_loads_total", "counter", "KV-cache loads per model. " + counterResets, "",
+	{"omlx_kv_cache_loads_total", "counter", helpKVLoads, "",
 		func(m cacheModel) (string, bool) { return intP(m.Loads) }},
-	{"omlx_kv_cache_errors_total", "counter", "KV-cache errors per model. " + counterResets, "",
+	{"omlx_kv_cache_errors_total", "counter", helpKVErrors, "",
 		func(m cacheModel) (string, bool) { return intP(m.Errors) }},
-	{"omlx_prefix_cache_hits_total", "counter", "Cumulative prefix-cache lookup hits per model. " + counterResets, "",
+	{"omlx_prefix_cache_hits_total", "counter", helpPrefixHits, "",
 		func(m cacheModel) (string, bool) { return intP(m.CacheRates.Cumulative.PrefixHits) }},
-	{"omlx_prefix_cache_misses_total", "counter", "Cumulative prefix-cache lookup misses per model. " + counterResets, "",
+	{"omlx_prefix_cache_misses_total", "counter", helpPrefixMisses, "",
 		func(m cacheModel) (string, bool) { return intP(m.CacheRates.Cumulative.PrefixMisses) }},
-	{"omlx_prefix_tokens_saved_total", "counter", "Prompt tokens not re-prefilled thanks to the prefix cache, per model. " + counterResets, "",
+	{"omlx_prefix_tokens_saved_total", "counter", helpPrefixSaved, "",
 		func(m cacheModel) (string, bool) { return intP(m.CacheRates.Cumulative.PrefixTokensSaved) }},
-	{"omlx_kv_cache_indexed_blocks", "gauge", "KV-cache blocks currently indexed per model. GAUGE.", "",
+	{"omlx_kv_cache_indexed_blocks", "gauge", helpKVIndexed, "",
 		func(m cacheModel) (string, bool) { return intP(m.IndexedBlocks) }},
-	{"omlx_kv_cache_disk_bytes", "gauge", "KV-cache on-disk cache bytes per model. GAUGE.", "used",
+	{"omlx_kv_cache_disk_bytes", "gauge", helpKVDisk, "used",
 		func(m cacheModel) (string, bool) { return intP(m.TotalSizeBytes) }},
-	{"omlx_kv_cache_disk_bytes", "gauge", "KV-cache on-disk cache bytes per model. GAUGE.", "max",
+	{"omlx_kv_cache_disk_bytes", "gauge", helpKVDisk, "max",
 		func(m cacheModel) (string, bool) { return intP(m.MaxSizeBytes) }},
-	{"omlx_kv_cache_hot_bytes", "gauge", "KV-cache hot (RAM) tier size in bytes per model. GAUGE.", "",
+	{"omlx_kv_cache_hot_bytes", "gauge", helpKVHotBytes, "",
 		func(m cacheModel) (string, bool) { return intP(m.HotCacheSizeBytes) }},
-	{"omlx_kv_cache_hot_entries", "gauge", "KV-cache hot (RAM) tier entries per model. GAUGE.", "",
+	{"omlx_kv_cache_hot_entries", "gauge", helpKVHotEntries, "",
 		func(m cacheModel) (string, bool) { return intP(m.HotCacheEntries) }},
 }
 
@@ -412,7 +467,7 @@ func renderStats(b *bytes.Buffer, st *statsResponse) {
 		s.add(m.name, m.typ, m.help, labels, v, ok)
 	}
 	if labels := serverInfoLabels(st); labels != "" {
-		s.add("omlx_server_info", "gauge", "Server identity and engine versions as labels; value is always 1.", labels, "1", true)
+		s.add("omlx_server_info", "gauge", helpServerInfo, labels, "1", true)
 	}
 	if st.RuntimeCache != nil {
 		models := sortedCacheModels(st.RuntimeCache.Models)
@@ -434,23 +489,23 @@ var activityModelMetrics = []struct {
 	name, typ, help, kind string
 	pick                  func(activityModel) (string, bool)
 }{
-	{"omlx_model_loaded", "gauge", "1 for each model currently loaded in oMLX (presence gauges: absent model = no series).", "",
+	{"omlx_model_loaded", "gauge", helpModelLoaded, "",
 		func(m activityModel) (string, bool) { return "1", true }},
-	{"omlx_model_pinned", "gauge", "1 when the model is pinned in memory.", "",
+	{"omlx_model_pinned", "gauge", helpModelPinned, "",
 		func(m activityModel) (string, bool) { return boolP(m.Pinned) }},
-	{"omlx_model_loading", "gauge", "1 while the model is loading.", "",
+	{"omlx_model_loading", "gauge", helpModelLoading, "",
 		func(m activityModel) (string, bool) { return boolP(m.IsLoading) }},
-	{"omlx_model_memory_bytes", "gauge", "Model memory footprint in bytes per model (actual|estimated). GAUGE.", "actual",
+	{"omlx_model_memory_bytes", "gauge", helpModelMemory, "actual",
 		func(m activityModel) (string, bool) { return intP(m.ActualSize) }},
-	{"omlx_model_memory_bytes", "gauge", "Model memory footprint in bytes per model (actual|estimated). GAUGE.", "estimated",
+	{"omlx_model_memory_bytes", "gauge", helpModelMemory, "estimated",
 		func(m activityModel) (string, bool) { return intP(m.EstimatedSize) }},
-	{"omlx_model_requests", "gauge", "Requests per model (active|waiting). GAUGE: instantaneous queue state.", "active",
+	{"omlx_model_requests", "gauge", helpModelRequests, "active",
 		func(m activityModel) (string, bool) { return intP(m.ActiveRequests) }},
-	{"omlx_model_requests", "gauge", "Requests per model (active|waiting). GAUGE: instantaneous queue state.", "waiting",
+	{"omlx_model_requests", "gauge", helpModelRequests, "waiting",
 		func(m activityModel) (string, bool) { return intP(m.WaitingRequests) }},
-	{"omlx_model_idle_seconds", "gauge", "Seconds the loaded model has been idle. GAUGE.", "",
+	{"omlx_model_idle_seconds", "gauge", helpModelIdle, "",
 		func(m activityModel) (string, bool) { return floatP(m.IdleSeconds) }},
-	{"omlx_model_ttl_remaining_seconds", "gauge", "Seconds until the loaded model is unloaded (null = no TTL). GAUGE.", "",
+	{"omlx_model_ttl_remaining_seconds", "gauge", helpModelTTL, "",
 		func(m activityModel) (string, bool) { return floatP(m.TTLRemainingSeconds) }},
 }
 
@@ -470,18 +525,19 @@ func renderActivity(b *bytes.Buffer, a *activityResponse) {
 		v, ok := boolP(p)
 		s.add(name, typ, help, labels, v, ok)
 	}
-	addI("omlx_active_requests", "gauge", "Requests currently in flight across all models. GAUGE: instantaneous queue state.", "", a.TotalActiveRequests)
-	addI("omlx_waiting_requests", "gauge", "Requests currently queued across all models. GAUGE: instantaneous queue state.", "", a.TotalWaitingRequests)
-	addI("omlx_model_memory_pool_bytes", "gauge", "oMLX model-memory pool in bytes (used|max). GAUGE.", "kind=\"used\"", a.ModelMemoryUsed)
-	addI("omlx_model_memory_pool_bytes", "gauge", "oMLX model-memory pool in bytes (used|max). GAUGE.", "kind=\"max\"", a.ModelMemoryMax)
+	addI("omlx_active_requests", "gauge", helpActiveRequests, "", a.TotalActiveRequests)
+	addI("omlx_waiting_requests", "gauge", helpWaitingRequests, "", a.TotalWaitingRequests)
+	addI("omlx_model_memory_pool_bytes", "gauge", helpPoolBytes, "kind=\"used\"", a.ModelMemoryUsed)
+	addI("omlx_model_memory_pool_bytes", "gauge", helpPoolBytes, "kind=\"max\"", a.ModelMemoryMax)
 	if a.MemoryPressure != nil {
 		mp := a.MemoryPressure
-		addI("omlx_memory_pressure_bytes", "gauge", "Memory-pressure governor: usage and thresholds in bytes (current|soft|hard). GAUGE.", `level="current"`, mp.CurrentBytes)
-		addI("omlx_memory_pressure_bytes", "gauge", "Memory-pressure governor: usage and thresholds in bytes (current|soft|hard). GAUGE.", `level="soft"`, mp.SoftBytes)
-		addI("omlx_memory_pressure_bytes", "gauge", "Memory-pressure governor: usage and thresholds in bytes (current|soft|hard). GAUGE.", `level="hard"`, mp.HardBytes)
-		addB("omlx_memory_pressure_enabled", "gauge", "1 when the memory-pressure governor is enabled.", "", mp.Enabled)
+		addI("omlx_memory_pressure_bytes", "gauge", helpPressureBytes, `level="current"`, mp.CurrentBytes)
+		addI("omlx_memory_pressure_bytes", "gauge", helpPressureBytes, `level="soft"`, mp.SoftBytes)
+		addI("omlx_memory_pressure_bytes", "gauge", helpPressureBytes, `level="hard"`, mp.HardBytes)
+		addB("omlx_memory_pressure_enabled", "gauge", helpPressureEnabled, "", mp.Enabled)
 		if mp.PressureLevel != "" {
-			s.add("omlx_memory_pressure", "gauge", "Memory-pressure level info metric: the active level has value 1.", `level="`+escapeLabelValue(mp.PressureLevel)+`"`, "1", true)
+			s.add("omlx_memory_pressure", "gauge", helpPressureLevel,
+				`level="`+escapeLabelValue(mp.PressureLevel)+`"`, "1", true)
 		}
 	}
 	models := sortedActivityModels(a.Models)

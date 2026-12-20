@@ -1,0 +1,27 @@
+version: "2"
+linters:
+  # Standard Go style bundle + line length. gofmt/go vet run in the shell
+  # gate too; golangci-lint adds lll (no official line-length tool exists)
+  # plus staticcheck/errcheck/unused coverage.
+  default: standard
+  enable:
+    - lll
+  exclusions:
+    presets:
+      - comments
+    rules:
+      # Non-actionable error returns on response writes and body closes:
+      # the response is already in flight (main handler + mock); deferred
+      # Body.Close has no recourse.
+      - linters: [errcheck]
+        text: 'Error return value of `(io\.WriteString|.*Body\.Close)`'
+      # Test handlers/metrics plumbing: same rationale inside tests.
+      - linters: [errcheck]
+        path: _test\.go
+  settings:
+    lll:
+      line-length: 120
+      tab-width: 1
+formatters:
+  enable:
+    - gofmt

@@ -94,12 +94,17 @@ func prettyJSON(raw []byte) string {
 }
 
 func main() {
-	listen := flag.String("listen", "", "address to listen on for GET /metrics (private LAN/VPN is the access control); default 0.0.0.0:9101")
-	omlx := flag.String("omlx", "", "oMLX base URL; MUST be loopback (the main key is sent to it); default http://127.0.0.1:8000")
-	window := flag.String("window", "", "usage window to poll, passed to range= (e.g. 24h, 7d, 90d); becomes the window label; default 90d")
+	listen := flag.String("listen", "",
+		"address to listen on for GET /metrics (private LAN/VPN is the access control); default 0.0.0.0:9101")
+	omlx := flag.String("omlx", "",
+		"oMLX base URL; MUST be loopback (the main key is sent to it); default http://127.0.0.1:8000")
+	window := flag.String("window", "",
+		"usage window to poll, passed to range= (e.g. 24h, 7d, 90d); becomes the window label; default 90d")
 	timeout := flag.Duration("timeout", 0, "per-scrape upstream fetch timeout; default 10s")
-	keychainService := flag.String("keychain-service", "", "macOS Keychain service name for the main API key; default omlx-exporter")
-	dump := flag.String("dump", "", "print raw pretty JSON for usage|today|stats|activity|server-info|device-info and exit")
+	keychainService := flag.String("keychain-service", "",
+		"macOS Keychain service name for the main API key; default omlx-exporter")
+	dump := flag.String("dump", "",
+		"print raw pretty JSON for usage|today|stats|activity|server-info|device-info and exit")
 	flag.Parse()
 
 	fc, err := loadFileConfig()
@@ -133,7 +138,12 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	c := config{listen: pick(*listen, fc.Listen, "0.0.0.0:9101"), base: base, window: pick(*window, fc.Window, "90d"), timeout: timeoutVal}
+	c := config{
+		listen:  pick(*listen, fc.Listen, "0.0.0.0:9101"),
+		base:    base,
+		window:  pick(*window, fc.Window, "90d"),
+		timeout: timeoutVal,
+	}
 
 	if *dump != "" {
 		if err := validateWindow(c.window); err != nil {
@@ -169,6 +179,7 @@ func main() {
 		Handler:           serve(c, key),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
-	log.Printf("omlx-exporter listening on %s (omlx=%s window=%s timeout=%s build=%s)", c.listen, c.base, c.window, c.timeout, build)
+	log.Printf("omlx-exporter listening on %s (omlx=%s window=%s timeout=%s build=%s)",
+		c.listen, c.base, c.window, c.timeout, build)
 	log.Fatal(server.ListenAndServe())
 }

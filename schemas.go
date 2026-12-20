@@ -37,7 +37,8 @@ func (m *usageModels) UnmarshalJSON(b []byte) error {
 		usageAggregate
 	}
 	if err := json.Unmarshal(b, &arr); err != nil {
-		return fmt.Errorf(`"models" is neither a map keyed by model ID (documented) nor an array of {model_id,...} (observed live)`)
+		return fmt.Errorf("\"models\" is neither a map keyed by model ID (documented) " +
+			"nor an array of {model_id,...} (observed live)")
 	}
 	m.byID = make(map[string]usageAggregate, len(arr))
 	for _, e := range arr {
@@ -93,8 +94,9 @@ type statsResponse struct {
 	Port                  *int64                `json:"port"`
 	APIKeySet             *bool                 `json:"api_key_set"`
 	Engines               map[string]engineInfo `json:"engines"`
-	ActiveModels          *activityResponse     `json:"active_models"` // same subtree as the activity target; activity wins when both parse
-	RuntimeCache          *runtimeCache         `json:"runtime_cache"`
+	// Same subtree as the activity target; the activity target wins.
+	ActiveModels *activityResponse `json:"active_models"`
+	RuntimeCache *runtimeCache     `json:"runtime_cache"`
 }
 
 type engineInfo struct {

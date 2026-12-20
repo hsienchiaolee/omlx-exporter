@@ -89,7 +89,9 @@ func resolveAdminKey(service string) (string, error) {
 		}
 		return "", fmt.Errorf("OMLX_ADMIN_KEY_FILE %q is empty", f)
 	}
-	return "", fmt.Errorf("no admin key: store it in the macOS Keychain (security add-generic-password -U -a \"$USER\" -s %s -w), set OMLX_ADMIN_KEY (env), or OMLX_ADMIN_KEY_FILE (path to a chmod-600 file); the key is never accepted as a process arg", service)
+	return "", fmt.Errorf("no admin key: store it in the macOS Keychain "+
+		"(security add-generic-password -U -a \"$USER\" -s %s -w), set OMLX_ADMIN_KEY (env), "+
+		"or OMLX_ADMIN_KEY_FILE (path to a chmod-600 file); the key is never accepted as a process arg", service)
 }
 
 // fileConfig is the non-secret settings file at

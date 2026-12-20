@@ -14,6 +14,11 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
+      - name: golangci-lint
+        uses: golangci/golangci-lint-action@v7
+        with:
+          version: v2.16.0
+          install-mode: goinstall # fetches the pinned module; the action ships no released binary for v2.16
       - name: gofmt
         run: test -z "$(gofmt -l .)"
       - name: vet

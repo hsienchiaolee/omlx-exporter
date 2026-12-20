@@ -15,14 +15,18 @@ payload types + the pinned counter/gauge classification rule), `scrape.go`
 Full gate — run before every commit, all must pass:
 
 ```sh
-gofmt -l . && go vet ./... && go test -race ./... && go build ./... && ./test/smoke.sh
+gofmt -l . && go vet ./... && golangci-lint run && go test -race ./... && go build ./... && ./test/smoke.sh
 ```
 
+- Lint: `golangci-lint` v2 with `.golangci.yml` (line length 120 + standard
+  set; errcheck exclusions for non-actionable ResponseWriter/test-handler
+  writes). No line-length tool exists in the official toolchain; this is the
+  community standard.
 - Smoke success contract: every check line prefixed `ok:`, final line
   `SMOKE TEST PASSED`; failures print `FAIL: <desc>` with the pattern.
 - Regenerate the golden exposition after intentional render changes:
-  `UPDATE_GOLDEN=gold.txt go test -run TestRenderGolden`, then update the
-  `golden` const in `main_test.go` from the file.
+  `UPDATE_GOLDEN=testdata/golden.txt go test -run TestRenderGolden`, review
+  the `git diff` of that file, and commit it with the change.
 
 ## Invariants — do not break
 

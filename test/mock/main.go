@@ -60,10 +60,15 @@ const (
 	// stats embeds the identical object as "active_models" (upstream
 	// behavior). Single-sourced to prevent fixture drift between the two.
 	activityCore = `"models":[
-	   {"id":"gpt-oss-20b","estimated_size":4000,"actual_size":3000,"pinned":false,"is_loading":false,"active_requests":0,"waiting_requests":0,"idle_seconds":null,"ttl_remaining_seconds":60.5},
-	   {"id":"llama-3.1-70b","estimated_size":200000,"actual_size":100000,"pinned":true,"is_loading":true,"active_requests":2,"waiting_requests":1,"idle_seconds":1.5,"ttl_remaining_seconds":null}],
+	   {"id":"gpt-oss-20b","estimated_size":4000,"actual_size":3000,"pinned":false,
+	    "is_loading":false,"active_requests":0,"waiting_requests":0,
+	    "idle_seconds":null,"ttl_remaining_seconds":60.5},
+	   {"id":"llama-3.1-70b","estimated_size":200000,"actual_size":100000,"pinned":true,
+	    "is_loading":true,"active_requests":2,"waiting_requests":1,
+	    "idle_seconds":1.5,"ttl_remaining_seconds":null}],
 	 "model_memory_used":43000,"model_memory_max":1000000,
-	 "memory_pressure":{"enabled":true,"current_bytes":43000,"soft_bytes":800000,"hard_bytes":900000,"pressure_level":"ok"},
+	 "memory_pressure":{"enabled":true,"current_bytes":43000,"soft_bytes":800000,
+	  "hard_bytes":900000,"pressure_level":"ok"},
 	 "total_active_requests":2,"total_waiting_requests":1`
 
 	statsBody = `{"mock":true,"scope":"alltime",
@@ -82,7 +87,8 @@ const (
 	   {"id":"llama-3.1-70b","hits":2860,"misses":4,"evictions":100,"saves":219,"loads":2860,"errors":0,
 	    "indexed_blocks":102,"total_size_bytes":138750463464,"max_size_bytes":214748364800,
 	    "hot_cache_size_bytes":8385913728,"hot_cache_entries":39,
-	    "cache_rates":{"windows":{"5m":{"prefix_hit_rate":1.0}},"cumulative":{"prefix_hits":196,"prefix_misses":2,"prefix_tokens_saved":22574352}}},
+	    "cache_rates":{"windows":{"5m":{"prefix_hit_rate":1.0}},
+	     "cumulative":{"prefix_hits":196,"prefix_misses":2,"prefix_tokens_saved":22574352}}},
 	   {"id":"qwen3-32b \"special\"/slash","hits":10,"misses":1,"evictions":0,"saves":2,"loads":10,"errors":0,
 	    "indexed_blocks":1,"total_size_bytes":100,"max_size_bytes":200,
 	    "hot_cache_size_bytes":10,"hot_cache_entries":1,
@@ -90,10 +96,13 @@ const (
 	activityBody = `{"mock":true,
 	 "note":"pinned fixture: shape captured 2026-12 from live oMLX 0.8.x; values are smoke-pinned contract",
 	 ` + activityCore + `}`
-	serverInfoBody = `{"mock":true,"note":"UNDOCUMENTED upstream shape; placeholder for --dump schema pinning","host":"127.0.0.1","port":18000,"aliases":["localhost","127.0.0.1"]}`
-	deviceInfoBody = `{"mock":true,"note":"UNDOCUMENTED upstream shape; placeholder for --dump schema pinning","chip":"Mock Silicon","memory_gb":999}`
-	notFoundBody   = `{"detail":"not found"}`
-	notAuthedBody  = `{"detail":"not authenticated"}`
+	serverInfoBody = `{"mock":true,"host":"127.0.0.1","port":18000,
+	 "note":"UNDOCUMENTED upstream shape; placeholder for --dump schema pinning",
+	 "aliases":["localhost","127.0.0.1"]}`
+	deviceInfoBody = `{"mock":true,"chip":"Mock Silicon","memory_gb":999,
+	 "note":"UNDOCUMENTED upstream shape; placeholder for --dump schema pinning"}`
+	notFoundBody  = `{"detail":"not found"}`
+	notAuthedBody = `{"detail":"not authenticated"}`
 )
 
 func writeJSON(w http.ResponseWriter, code int, body string) {

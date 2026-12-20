@@ -152,6 +152,22 @@ expect "$TMP/metrics-empty.txt" "empty models: family headers present" '^# TYPE 
 refute "$TMP/metrics-empty.txt" "empty models: no model series" 'omlx_usage_window_(requests|tokens|seconds)\{'
 stop "$EXP2_PID"; stop "$MOCK2_PID"; EXP2_PID=""; MOCK2_PID=""
 
+echo "== config file =="
+# Non-secret settings from $XDG_CONFIG_HOME/omlx-exporter/config.json, no flags.
+CFGD="$TMP/xdg/omlx-exporter"; mkdir -p "$CFGD"
+cat > "$CFGD/config.json" <<CFG_EOF
+{"omlx":"http://127.0.0.1:18000","listen":"127.0.0.1:19103","window":"7d","timeout":"5s","keychainService":"smoke-absent-svc"}
+CFG_EOF
+XDG_CONFIG_HOME="$TMP/xdg" OMLX_ADMIN_KEY="$MOCK_KEY" "$TMP/omlx-exporter" >"$TMP/exporter-cfg.log" 2>&1 & EXP3_PID=$!
+need_metrics 127.0.0.1:19103 "$TMP/metrics-cfg.txt" "$TMP/exporter-cfg.log"
+expect "$TMP/metrics-cfg.txt" 'config file: window label from file (7d)' 'window="7d"'
+stop "$EXP3_PID"; EXP3_PID=""
+printf '{broken' > "$CFGD/config.json"
+if XDG_CONFIG_HOME="$TMP/xdg" OMLX_ADMIN_KEY="$MOCK_KEY" "$TMP/omlx-exporter" >"$TMP/cfg-bad.log" 2>&1; then
+  echo "FAIL: malformed config file accepted (expected non-zero exit)" >&2; exit 1
+fi
+expect "$TMP/cfg-bad.log" "malformed config file rejected" "parse config"
+
 echo "== --dump =="
 for d in usage today stats activity status device-info; do
   out="$TMP/dump-$d.json"

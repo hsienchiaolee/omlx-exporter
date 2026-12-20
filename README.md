@@ -205,23 +205,6 @@ scrape_configs:
       - targets: ["mac-host.local:9101"]   # the exporter host's LAN/VPN address
 ```
 
-## Sample `/metrics` (against the mock)
-
-```
-omlx_collector_build_info{build="dev"} 1
-omlx_target_up{target="usage-window"} 1
-omlx_target_up{target="usage-today"} 1
-omlx_target_up{target="stats-alltime"} 1
-omlx_target_up{target="activity"} 1
-omlx_usage_history_enabled 1
-omlx_usage_window_requests{model="llama-3.1-70b",window="today"} 40
-omlx_usage_window_requests{model="qwen3-32b \"special\"/slash",window="90d"} 60
-omlx_usage_window_tokens{model="llama-3.1-70b",kind="cached",window="today"} 30000
-omlx_usage_window_seconds{model="llama-3.1-70b",kind="generation",window="today"} 610.25
-omlx_usage_window_generation_tps{model="llama-3.1-70b",window="today"} 16.386
-# gpt-oss-20b has null speed fields upstream -> no seconds/tps/efficiency series
-```
-
 ## License
 
 MIT — see [LICENSE](LICENSE).

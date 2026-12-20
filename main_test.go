@@ -151,6 +151,12 @@ func TestValidateWindow(t *testing.T) {
 
 func TestResolveAdminKey(t *testing.T) {
 	dir := t.TempDir()
+	// Isolate from the developer's real Keychain: point securityBinary at a
+	// non-existent path (keychain source disabled for this test).
+	origSecurity := securityBinary
+	t.Cleanup(func() { securityBinary = origSecurity })
+	securityBinary = filepath.Join(dir, "no-security")
+
 	keyFile := filepath.Join(dir, "key")
 	if err := os.WriteFile(keyFile, []byte(" filekey \n"), 0o600); err != nil {
 		t.Fatal(err)
@@ -180,6 +186,65 @@ func TestResolveAdminKey(t *testing.T) {
 	t.Setenv("OMLX_ADMIN_KEY_FILE", "")
 	if _, err := resolveAdminKey(); err == nil {
 		t.Error("no key source: want error")
+	}
+}
+
+func TestResolveAdminKeyKeychain(t *testing.T) {
+	dir := t.TempDir()
+	origSecurity := securityBinary
+	t.Cleanup(func() { securityBinary = origSecurity })
+
+	stub := filepath.Join(dir, "security")
+	// Asserts the exact argv invariant: service + account flags, never the
+	// key; anything else fails the lookup and the test.
+	if err := os.WriteFile(stub, []byte("#!/bin/sh\n[ \"$*\" = \"find-generic-password -s omlx-exporter -a tester -w\" ] || exit 1\necho ' keychainkey '\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	stubAnyAcct := filepath.Join(dir, "security-any-acct") // accepts any non-empty account
+	if err := os.WriteFile(stubAnyAcct, []byte("#!/bin/sh\n[ \"$1\" = find-generic-password ] && [ \"$2\" = -s ] && [ \"$3\" = omlx-exporter ] && [ \"$4\" = -a ] && [ -n \"$5\" ] && [ \"$6\" = -w ] || exit 1\necho 'keychainkey'\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	stubFail := filepath.Join(dir, "security-fail") // item missing / locked keychain
+	if err := os.WriteFile(stubFail, []byte("#!/bin/sh\nexit 44\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	keyFile := filepath.Join(dir, "key")
+	if err := os.WriteFile(keyFile, []byte("filekey\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("USER", "tester")
+	t.Setenv("OMLX_ADMIN_KEY", "")
+
+	securityBinary = stub
+	t.Setenv("OMLX_ADMIN_KEY_FILE", "")
+	if k, err := resolveAdminKey(); err != nil || k != "keychainkey" {
+		t.Errorf("keychain key: got %q, %v; want keychainkey (trimmed)", k, err)
+	}
+
+	t.Setenv("OMLX_ADMIN_KEY", "envkey")
+	if k, err := resolveAdminKey(); err != nil || k != "envkey" {
+		t.Errorf("env must beat keychain: got %q, %v; want envkey", k, err)
+	}
+	t.Setenv("OMLX_ADMIN_KEY", "")
+
+	securityBinary = stubFail
+	t.Setenv("OMLX_ADMIN_KEY_FILE", keyFile)
+	if k, err := resolveAdminKey(); err != nil || k != "filekey" {
+		t.Errorf("failed lookup must fall through to file: got %q, %v; want filekey", k, err)
+	}
+
+	securityBinary = filepath.Join(dir, "no-security") // e.g. Linux: no CLI
+	t.Setenv("OMLX_ADMIN_KEY_FILE", "")
+	if _, err := resolveAdminKey(); err == nil {
+		t.Error("no sources (no security CLI): want error")
+	}
+
+	// Empty USER (e.g. some service contexts) must fall back to the OS user
+	// record: the stub succeeds only with a non-empty account argument.
+	securityBinary = stubAnyAcct
+	t.Setenv("USER", "")
+	if k, err := resolveAdminKey(); err != nil || k != "keychainkey" {
+		t.Errorf("empty USER: got %q, %v; want keychainkey via os/user fallback", k, err)
 	}
 }
 

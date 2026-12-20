@@ -5,8 +5,9 @@
 // Security posture:
 //   - All polling targets must be loopback (the main key is sent as a bearer
 //     token; it must never leave the machine).
-//   - The main API key comes from the environment (OMLX_ADMIN_KEY) or a file
-//     (OMLX_ADMIN_KEY_FILE) and is never taken from process args and never
+//   - The main API key comes from the environment (OMLX_ADMIN_KEY), the
+//     macOS Keychain (generic password, service "omlx-exporter"), or a file
+//     (OMLX_ADMIN_KEY_FILE); it is never taken from process args and never
 //     logged.
 //   - Access control for /metrics is the network itself: it listens on the
 //     private LAN/VPN by default; there is no auth on /metrics.
@@ -24,6 +25,8 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"os/exec"
+	"os/user"
 	"sort"
 	"strconv"
 	"strings"
@@ -109,12 +112,53 @@ type config struct {
 	timeout time.Duration
 }
 
-// resolveAdminKey reads the main API key from OMLX_ADMIN_KEY, falling back to
-// the file named by OMLX_ADMIN_KEY_FILE. Whitespace is trimmed. The key value
-// is never logged, only the source.
+// Keychain integration (macOS): the exporter auto-detects a generic password
+// with the fixed service name keychainService for the current user, so
+// installs need no env vars and no key file. securityBinary is a var for
+// tests. Where the security CLI is absent (e.g. Linux CI) the lookup is a
+// no-op; where an unrelated binary occupies the path it fails safe to "".
+const keychainService = "omlx-exporter"
+
+var securityBinary = "/usr/bin/security"
+
+// keychainKey returns the trimmed key from the macOS Keychain, or "" when
+// unavailable (no security CLI, item missing, keychain locked, timeout).
+// Failure is non-fatal: resolution falls through to the file source.
+func keychainKey() string {
+	if _, err := os.Stat(securityBinary); err != nil {
+		return ""
+	}
+	acct := os.Getenv("USER")
+	if acct == "" {
+		if u, err := user.Current(); err == nil {
+			acct = u.Username
+		}
+	}
+	if acct == "" {
+		return ""
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	// The secret travels only on the stdout pipe: argv carries the service
+	// name and account, never the key (asserted in TestResolveAdminKeyKeychain).
+	out, err := exec.CommandContext(ctx, securityBinary,
+		"find-generic-password", "-s", keychainService, "-a", acct, "-w").Output()
+	if err != nil {
+		return "" // item missing, locked keychain, timeout; ExitError.Stderr discarded
+	}
+	return strings.TrimSpace(string(out))
+}
+
+// resolveAdminKey reads the main API key from OMLX_ADMIN_KEY, then the
+// macOS Keychain (service "omlx-exporter", current user), then the file
+// named by OMLX_ADMIN_KEY_FILE. Whitespace is trimmed. The key value is
+// never logged, only the source.
 func resolveAdminKey() (string, error) {
 	if v := strings.TrimSpace(os.Getenv("OMLX_ADMIN_KEY")); v != "" {
 		return v, nil
+	}
+	if k := keychainKey(); k != "" {
+		return k, nil
 	}
 	if f := strings.TrimSpace(os.Getenv("OMLX_ADMIN_KEY_FILE")); f != "" {
 		b, err := os.ReadFile(f)
@@ -126,7 +170,7 @@ func resolveAdminKey() (string, error) {
 		}
 		return "", fmt.Errorf("OMLX_ADMIN_KEY_FILE %q is empty", f)
 	}
-	return "", fmt.Errorf("no admin key: set OMLX_ADMIN_KEY (env) or OMLX_ADMIN_KEY_FILE (path to a chmod-600 file); the key is never accepted as a process arg")
+	return "", fmt.Errorf("no admin key: store it in the macOS Keychain (security add-generic-password -U -a \"$USER\" -s %s -w), set OMLX_ADMIN_KEY (env), or OMLX_ADMIN_KEY_FILE (path to a chmod-600 file); the key is never accepted as a process arg", keychainService)
 }
 
 // validateLoopback enforces that the polling target is loopback. It is also

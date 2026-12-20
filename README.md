@@ -151,10 +151,17 @@ re-run the same command later to rotate it):
 security add-generic-password -U -a "$USER" -s omlx-exporter -w
 ```
 
-(Prefer a file? `mkdir -p ~/.omlx && umask 077`, then
-`printf 'OMLX_ADMIN_KEY=%q\n' '<main-api-key>' > ~/.omlx/collector.env` — a useful
-fallback for remote sessions, where an SSH-only login leaves the login keychain
-locked.)
+**Alternative: a key file.** This is the fallback for SSH sessions (an SSH-only
+login leaves the login keychain locked):
+
+```sh
+mkdir -p ~/.omlx && umask 077
+echo 'OMLX_ADMIN_KEY=<main-api-key>' > ~/.omlx/collector.env
+```
+
+`umask 077` creates it mode 600, which the installers require. If you prefer
+keeping the key out of your shell history, create the file with an editor
+containing the single line `OMLX_ADMIN_KEY=<main-api-key>`.
 
 Then install from the latest GitHub release (needs the `gh` CLI logged in, since
 the repo is private):

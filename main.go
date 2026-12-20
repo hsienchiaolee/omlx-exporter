@@ -92,7 +92,7 @@ type usageAggregate struct {
 // GET /admin/api/stats?scope=alltime and /admin/api/activity are undocumented
 // upstream: this build fetches them for omlx_target_up only and never guesses
 // fields. To pin the schema, capture `omlx-exporter -dump stats` (same for
-// activity/status/device-info) on the deployed build, then implement here:
+// activity/server-info/device-info) on the deployed build, then implement here:
 //   1. Decode the capture into struct types.
 //   2. Map cumulative fields (lifetime requests/tokens, uptime, queue depth)
 //      to new *_total TYPE-counter metrics, plus any steady-state gauges.
@@ -617,7 +617,7 @@ var dumpEndpoints = map[string]string{
 	"today":       "/admin/api/usage?range=today",
 	"stats":       "/admin/api/stats?scope=alltime",
 	"activity":    "/admin/api/activity",
-	"status":      "/admin/api/status",
+	"server-info": "/admin/api/server-info",
 	"device-info": "/admin/api/device-info",
 }
 
@@ -637,7 +637,7 @@ func main() {
 	window := flag.String("window", "", "usage window to poll, passed to range= (e.g. 24h, 7d, 90d); becomes the window label; default 90d")
 	timeout := flag.Duration("timeout", 0, "per-scrape upstream fetch timeout; default 10s")
 	keychainService := flag.String("keychain-service", "", "macOS Keychain service name for the main API key; default omlx-exporter")
-	dump := flag.String("dump", "", "print raw pretty JSON for usage|today|stats|activity|status|device-info and exit")
+	dump := flag.String("dump", "", "print raw pretty JSON for usage|today|stats|activity|server-info|device-info and exit")
 	flag.Parse()
 
 	fc, err := loadFileConfig()
@@ -660,7 +660,7 @@ func main() {
 
 	if *dump != "" {
 		if _, ok := dumpEndpoints[*dump]; !ok {
-			log.Fatalf("unsupported -dump %q (want usage|today|stats|activity|status|device-info)", *dump)
+			log.Fatalf("unsupported -dump %q (want usage|today|stats|activity|server-info|device-info)", *dump)
 		}
 	}
 	key, err := resolveAdminKey(pick(*keychainService, fc.KeychainService, defaultKeychainService))

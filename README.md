@@ -28,7 +28,7 @@ loopback, and exposes Prometheus text-format metrics on `:9101/metrics`.
 | `--window` | `90d` | usage range polled (`24h`, `7d`, `90d`); grammar `digits` + `m/h/d/w`; `today` is reserved (the `range=today` scrape owns that label); becomes the `window` label |
 | `--timeout` | `10s` | per-scrape upstream fetch timeout |
 | `--keychain-service` | `omlx-exporter` | macOS Keychain service name to read the main API key from |
-| `--dump` | — | print raw pretty JSON for `usage\|today\|stats\|activity\|status\|device-info` and exit |
+| `--dump` | — | print raw pretty JSON for `usage\|today\|stats\|activity\|server-info\|device-info` and exit |
 
 Non-secret settings can live in `~/.config/omlx-exporter/config.json`
 (`$XDG_CONFIG_HOME` respected) instead of flags — `keychainService`, `omlx`,
@@ -97,7 +97,7 @@ Null (or absent) upstream speed fields mean **the series is omitted**, not zero.
 
 ## Schema pinning with `--dump`
 
-The shapes of `/admin/api/stats`, `/admin/api/activity`, `/admin/api/status` and
+The shapes of `/admin/api/stats`, `/admin/api/activity`, `/admin/api/server-info` and
 `/admin/api/device-info` are **undocumented upstream** and are not guessed here: this
 build polls stats/activity for availability gauges only. The code leaves a clearly
 marked block, `TODO(pinned-cumulative-mapping)` in `main.go` (find it with
@@ -108,7 +108,7 @@ Workflow, run on the deployment host against the deployed build:
 
 ```sh
 ~/.local/bin/omlx-exporter --dump stats > stats.pin.json
-# same for: activity, status, device-info, usage, today
+# same for: activity, server-info, device-info, usage, today
 ```
 
 With the key in the Keychain nothing else is needed. With the env-file store,

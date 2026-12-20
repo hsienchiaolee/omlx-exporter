@@ -52,7 +52,7 @@ const usageFmt = `{"enabled":true,"range":%q,"totals":{
 const (
 	statsBody      = `{"mock":true,"scope":"alltime","note":"UNDOCUMENTED upstream shape; placeholder for --dump schema pinning","requests_total":12345,"tokens_total":9876543,"uptime_seconds":3600000}`
 	activityBody   = `{"mock":true,"note":"UNDOCUMENTED upstream shape; placeholder for --dump schema pinning","active_requests":2,"queue_depth":0}`
-	statusBody     = `{"mock":true,"note":"UNDOCUMENTED upstream shape; placeholder for --dump schema pinning","status":"ok","version":"mock-0.0.0"}`
+	serverInfoBody = `{"mock":true,"note":"UNDOCUMENTED upstream shape; placeholder for --dump schema pinning","host":"127.0.0.1","port":18000,"aliases":["localhost","127.0.0.1"]}`
 	deviceInfoBody = `{"mock":true,"note":"UNDOCUMENTED upstream shape; placeholder for --dump schema pinning","chip":"Mock Silicon","memory_gb":999}`
 	notFoundBody   = `{"detail":"not found"}`
 	notAuthedBody  = `{"detail":"not authenticated"}`
@@ -103,8 +103,8 @@ func main() {
 	mux.HandleFunc("/admin/api/activity", requireAuth(func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, activityBody)
 	}))
-	mux.HandleFunc("/admin/api/status", requireAuth(func(w http.ResponseWriter, _ *http.Request) {
-		writeJSON(w, http.StatusOK, statusBody)
+	mux.HandleFunc("/admin/api/server-info", requireAuth(func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, http.StatusOK, serverInfoBody)
 	}))
 	mux.HandleFunc("/admin/api/device-info", requireAuth(func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, deviceInfoBody)

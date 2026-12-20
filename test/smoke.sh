@@ -169,7 +169,7 @@ fi
 expect "$TMP/cfg-bad.log" "malformed config file rejected" "parse config"
 
 echo "== --dump =="
-for d in usage today stats activity status device-info; do
+for d in usage today stats activity server-info device-info; do
   out="$TMP/dump-$d.json"
   "$TMP/omlx-exporter" --omlx "$MOCK" --dump "$d" >"$out"
   "$TMP/jsoncheck" "$out" && echo "ok: --dump $d is valid JSON"

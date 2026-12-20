@@ -1,0 +1,75 @@
+# AGENTS.md
+
+Context for AI agents (and new contributors) working in this repository.
+
+## Project shape
+
+Single-binary Prometheus exporter for [oMLX](https://github.com/jundot/omlx). Go,
+standard library only — **never add dependencies**. One `package main`
+(`main.go`); split into `config.go` / `scrape.go` / `render.go` only as part of
+the pinned-counters work (see TODO below), never as standalone ceremony.
+
+## Commands
+
+Full gate — run before every commit, all must pass:
+
+```sh
+gofmt -l . && go vet ./... && go test -race ./... && go build ./... && ./test/smoke.sh
+```
+
+- Smoke success contract: every check line prefixed `ok:`, final line
+  `SMOKE TEST PASSED`; failures print `FAIL: <desc>` with the pattern.
+- Regenerate the golden exposition after intentional render changes:
+  `UPDATE_GOLDEN=gold.txt go test -run TestRenderGolden`, then update the
+  `golden` const in `main_test.go` from the file.
+
+## Invariants — do not break
+
+- **Key handling.** The main API key never appears in argv, logs, metrics,
+  error messages, flags, or config files. Sources, in precedence order:
+  `OMLX_ADMIN_KEY` env → macOS Keychain (service `omlx-exporter` by default,
+  account `$USER` with `os/user` fallback) → `OMLX_ADMIN_KEY_FILE`. The
+  keychain lookup passes only `-s <service> -a <account> -w`; the secret
+  travels on the stdout pipe (argv shape is asserted by stub tests).
+- **Loopback only.** Every polling hop (including redirects) must satisfy
+  `validateLoopback`. Non-loopback `--omlx` is a startup refusal, not a warning.
+- **Gauges only.** Window aggregates roll down as data ages out; never expose
+  them with counter semantics. Monotonic `*_total` counters may only be added
+  via the pinned mapping in `TODO(pinned-cumulative-mapping)` (find with
+  `rg pinned-cumulative-mapping`), driven by real `--dump stats` captures.
+- **Mock fixtures are smoke-pinned contract.** `test/mock/main.go` values are
+  asserted by `test/smoke.sh` (llama-3.1-70b: 40 requests, 38 timed, cache
+  efficiency 0.4286, generation tps 16.386, prefill tps 580.9; gpt-oss-20b:
+  null speed fields → seconds/tps/efficiency series omitted, int gauges kept;
+  model id `qwen3-32b "special"/slash` exercises label escaping). Changing a
+  fixture requires updating smoke expectations in the same commit.
+- **Linux CI compatibility.** `go test`/smoke run on ubuntu runners: nothing
+  may require macOS tools at test time (the keychain is exercised via the
+  `securityBinary` stub; tests must also isolate from the developer's real
+  keychain by overriding it, see `TestResolveAdminKey*`).
+- **Settings cascade.** flags > `~/.config/omlx-exporter/config.json`
+  (`$XDG_CONFIG_HOME` respected) > defaults. Secrets live in none of these.
+
+## Conventions
+
+- Commits: one concern each, single-line message, no `Co-Authored-By`;
+  doc changes ride with the code they document; `go.mod`-adjacent files commit
+  with the code that introduces their paths.
+- Keep the repo product-neutral: no personal infrastructure names, no
+  references to the third-party project sharing this name.
+- `scripts/common.sh` is shared by `deploy.sh` (dev, build-from-clone) and
+  `install.sh` (release binary, checksum-verified). Gate/plist logic changes
+  go there, and must keep `--dry-run` side-effect-free.
+- The install secret gate mirrors the exporter's keychain lookup exactly
+  (same binary path, account resolution, and config-file `keychainService`).
+
+## CI & releases
+
+- `ci.yml`: full gate on push to `main`, PRs, and every `v*` tag (release
+  candidates run the same gate); darwin arm64/amd64 cross-builds included.
+  Ubuntu runners are the compile/test box; all artifacts are darwin.
+- `release.yml`: on any published release (incl. prereleases) uploads
+  `omlx-exporter_<tag>_darwin_<arch>.tar.gz` + `.sha256`.
+- Cut a release: `git tag vX.Y.Z && git push origin vX.Y.Z` then
+  `gh release create vX.Y.Z --generate-notes`. Feature → minor, fixes → patch
+  (0.x.y ordering discipline: e.g. new metric families = 0.3.0).

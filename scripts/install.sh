@@ -7,11 +7,11 @@
 #   bash install.sh --version v0.1.0  pin a tag
 #   bash install.sh --dry-run         print what would be done, change nothing
 #
-# The repo is private, so downloads need GitHub auth: the `gh` CLI on PATH,
-# logged in (brew install gh && gh auth login). macOS only. Requires the main
-# API key in the macOS Keychain (security add-generic-password -a "$USER"
-# -s omlx-exporter -w) or in ~/.omlx/collector.env (chmod 600, containing
-# OMLX_ADMIN_KEY). The key never appears in process args.
+# Downloads are anonymous (public release assets); curl is required. macOS only.
+# Requires the main API key in the macOS Keychain (security
+# add-generic-password -U -a "$USER" -s omlx-exporter -w) or in
+# ~/.omlx/collector.env (chmod 600, containing OMLX_ADMIN_KEY). The key
+# never appears in process args.
 set -euo pipefail
 
 PROG=install
@@ -47,22 +47,25 @@ case "$(uname -m)" in
   x86_64) GOARCH=amd64 ;;
   *) fail "unsupported architecture: $(uname -m)" ;;
 esac
-command -v gh >/dev/null 2>&1 || fail "gh is required (brew install gh && gh auth login)"
-[[ -n "$(gh auth token 2>/dev/null)" ]] || fail "gh is not logged in; run: gh auth login"
+command -v curl  >/dev/null 2>&1 || fail "curl is required"
 command -v shasum >/dev/null 2>&1 || fail "shasum is required (ships with macOS)"
 command -v tar   >/dev/null 2>&1 || fail "tar is required"
 secret_gate
 
 echo "== resolve release =="
 if [[ -z "$TAG" ]]; then
-  TAG=$(gh release view -R "$OWNER_REPO" --json tagName --jq .tagName)
-  [[ -n "$TAG" ]] || fail "no published release found in $OWNER_REPO"
+  TAG=$(curl -fsSL "https://api.github.com/repos/$OWNER_REPO/releases/latest" \
+        | grep -o '"tag_name":[[:space:]]*"[^"]*"' | head -1 | cut -d'"' -f4)
+  [[ -n "$TAG" ]] || fail "could not resolve the latest release of $OWNER_REPO"
 fi
 ASSET="omlx-exporter_${TAG}_darwin_${GOARCH}.tar.gz"
+BASE="https://github.com/$OWNER_REPO/releases/download/$TAG"
 echo "release: $TAG (darwin/$GOARCH from $OWNER_REPO)"
 
 echo "== download + verify =="
-( cd "$TMP" && gh release download "$TAG" -R "$OWNER_REPO" -p "$ASSET" -p "$ASSET.sha256" --clobber )
+curl -fsSL -o "$TMP/$ASSET"         "$BASE/$ASSET"
+curl -fsSL -o "$TMP/$ASSET.sha256"  "$BASE/$ASSET.sha256"
+( cd "$TMP" && shasum -a 256 -c "$ASSET.sha256" )
 ( cd "$TMP" && shasum -a 256 -c "$ASSET.sha256" )
 tar xzf "$TMP/$ASSET" -C "$TMP"
 [[ -f "$TMP/omlx-exporter" ]] || fail "archive did not contain the omlx-exporter binary"

@@ -43,8 +43,7 @@ var version = ""
 // versionString resolves, in order: the ldflags stamp, the module version
 // embedded by "go install" (a tagged build reports its tag; a local build
 // reports "(devel)"), then the development build stamp. Stamps are stored
-// without the leading "v" so release builds print a bare version, matching
-// the omlx CLI ("omlx-exporter 0.3.1").
+// without the leading "v" so release builds print a bare version.
 func versionString() string {
 	if version != "" {
 		return strings.TrimPrefix(version, "v")
@@ -130,7 +129,7 @@ func main() {
 	flag.Parse()
 
 	if *showVersion {
-		fmt.Printf("omlx-exporter %s\n", versionString())
+		fmt.Println(versionString())
 		return
 	}
 

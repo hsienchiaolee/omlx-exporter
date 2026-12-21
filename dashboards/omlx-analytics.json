@@ -327,7 +327,7 @@
       "type": "stat",
       "gridPos": {
         "h": 5,
-        "w": 6,
+        "w": 8,
         "x": 0,
         "y": 7
       }
@@ -337,7 +337,7 @@
         "type": "prometheus",
         "uid": "${DATA_SOURCE}"
       },
-      "description": "Prompt tokens (includes cached). All-Time = cumulative since oMLX server start (resets on oMLX restart, cf. omlx_uptime_seconds). Range = the selected time range.",
+      "description": "Prompt tokens (includes cached; see Cache Efficiency for the cached share). All-Time = cumulative since oMLX server start (resets on oMLX restart, cf. omlx_uptime_seconds). Range = the selected time range.",
       "fieldConfig": {
         "defaults": {
           "unit": "short",
@@ -398,8 +398,8 @@
       "type": "stat",
       "gridPos": {
         "h": 5,
-        "w": 6,
-        "x": 6,
+        "w": 8,
+        "x": 8,
         "y": 7
       }
     },
@@ -469,79 +469,8 @@
       "type": "stat",
       "gridPos": {
         "h": 5,
-        "w": 6,
-        "x": 12,
-        "y": 7
-      }
-    },
-    {
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${DATA_SOURCE}"
-      },
-      "description": "Prompt tokens served from cache. All-Time = cumulative since oMLX server start (resets on oMLX restart, cf. omlx_uptime_seconds). Range = the selected time range.",
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "decimals": null,
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
-      "id": 19,
-      "options": {
-        "colorMode": "value",
-        "graphMode": "none",
-        "justifyMode": "center",
-        "orientation": "auto",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "textMode": "auto",
-        "wideLayout": true
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${DATA_SOURCE}"
-          },
-          "editorMode": "code",
-          "expr": "sum(omlx_tokens_total{kind=\"cached\"})",
-          "hide": false,
-          "refId": "A",
-          "legendFormat": "All-Time"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${DATA_SOURCE}"
-          },
-          "editorMode": "code",
-          "expr": "sum(increase(omlx_tokens_total{kind=\"cached\"}[$__range]))",
-          "hide": false,
-          "refId": "B",
-          "legendFormat": "Range"
-        }
-      ],
-      "title": "Cached Tokens",
-      "type": "stat",
-      "gridPos": {
-        "h": 5,
-        "w": 6,
-        "x": 18,
+        "w": 8,
+        "x": 16,
         "y": 7
       }
     },
@@ -567,7 +496,7 @@
         },
         "overrides": []
       },
-      "id": 20,
+      "id": 19,
       "options": {
         "colorMode": "value",
         "graphMode": "none",
@@ -638,7 +567,7 @@
         },
         "overrides": []
       },
-      "id": 21,
+      "id": 20,
       "options": {
         "colorMode": "value",
         "graphMode": "none",
@@ -697,7 +626,7 @@
         },
         "overrides": []
       },
-      "id": 22,
+      "id": 21,
       "options": {
         "colorMode": "value",
         "graphMode": "none",
@@ -742,7 +671,7 @@
         "x": 0,
         "y": 17
       },
-      "id": 23,
+      "id": 22,
       "panels": [],
       "title": "Throughput",
       "type": "row"
@@ -766,7 +695,7 @@
         },
         "overrides": []
       },
-      "id": 25,
+      "id": 24,
       "options": {
         "legend": {
           "displayMode": "table",
@@ -820,7 +749,7 @@
         },
         "overrides": []
       },
-      "id": 26,
+      "id": 25,
       "options": {
         "legend": {
           "displayMode": "table",
@@ -885,7 +814,7 @@
         },
         "overrides": []
       },
-      "id": 24,
+      "id": 23,
       "options": {
         "legend": {
           "displayMode": "table",
@@ -941,7 +870,7 @@
         "x": 0,
         "y": 26
       },
-      "id": 27,
+      "id": 26,
       "panels": [],
       "title": "Live state",
       "type": "row"
@@ -965,7 +894,7 @@
         },
         "overrides": []
       },
-      "id": 28,
+      "id": 27,
       "options": {
         "legend": {
           "displayMode": "table",
@@ -1030,7 +959,7 @@
         },
         "overrides": []
       },
-      "id": 29,
+      "id": 28,
       "options": {
         "legend": {
           "displayMode": "table",
@@ -1084,7 +1013,7 @@
         },
         "overrides": []
       },
-      "id": 30,
+      "id": 29,
       "options": {
         "legend": {
           "displayMode": "table",

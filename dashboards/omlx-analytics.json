@@ -36,6 +36,10 @@
       "type": "row"
     },
     {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
       "description": "What this usage would have cost via API. Prices ($/M tokens) are dashboard variables; cached prompt tokens priced at cache-read. Cache-write premiums (e.g. Anthropic +25%) are not modelled. Running oMLX locally: $0. All-Time = cumulative since oMLX server start (resets on oMLX restart, cf. omlx_uptime_seconds). Range = the selected time range.",
       "fieldConfig": {
         "defaults": {
@@ -71,6 +75,10 @@
       },
       "targets": [
         {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
           "editorMode": "code",
           "expr": "((sum(omlx_tokens_total{kind=\"prompt\"}) or vector(0)) - (sum(omlx_tokens_total{kind=\"cached\"}) or vector(0))) * ($cost_anthropic_input / 1000000)\n + (sum(omlx_tokens_total{kind=\"cached\"}) or vector(0)) * ($cost_anthropic_cached / 1000000)\n + (sum(omlx_tokens_total{kind=\"completion\"}) or vector(0)) * ($cost_anthropic_output / 1000000)",
           "hide": false,
@@ -78,6 +86,10 @@
           "legendFormat": "All-Time"
         },
         {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
           "editorMode": "code",
           "expr": "((sum(increase(omlx_tokens_total{kind=\"prompt\"}[$__range])) or vector(0)) - (sum(increase(omlx_tokens_total{kind=\"cached\"}[$__range])) or vector(0))) * ($cost_anthropic_input / 1000000)\n + (sum(increase(omlx_tokens_total{kind=\"cached\"}[$__range])) or vector(0)) * ($cost_anthropic_cached / 1000000)\n + (sum(increase(omlx_tokens_total{kind=\"completion\"}[$__range])) or vector(0)) * ($cost_anthropic_output / 1000000)",
           "hide": false,
@@ -95,6 +107,10 @@
       }
     },
     {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
       "description": "What this usage would have cost via API. Prices ($/M tokens) are dashboard variables; cached prompt tokens priced at cache-read. Cache-write premiums (e.g. Anthropic +25%) are not modelled. Running oMLX locally: $0. All-Time = cumulative since oMLX server start (resets on oMLX restart, cf. omlx_uptime_seconds). Range = the selected time range.",
       "fieldConfig": {
         "defaults": {
@@ -130,6 +146,10 @@
       },
       "targets": [
         {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
           "editorMode": "code",
           "expr": "((sum(omlx_tokens_total{kind=\"prompt\"}) or vector(0)) - (sum(omlx_tokens_total{kind=\"cached\"}) or vector(0))) * ($cost_openai_input / 1000000)\n + (sum(omlx_tokens_total{kind=\"cached\"}) or vector(0)) * ($cost_openai_cached / 1000000)\n + (sum(omlx_tokens_total{kind=\"completion\"}) or vector(0)) * ($cost_openai_output / 1000000)",
           "hide": false,
@@ -137,6 +157,10 @@
           "legendFormat": "All-Time"
         },
         {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
           "editorMode": "code",
           "expr": "((sum(increase(omlx_tokens_total{kind=\"prompt\"}[$__range])) or vector(0)) - (sum(increase(omlx_tokens_total{kind=\"cached\"}[$__range])) or vector(0))) * ($cost_openai_input / 1000000)\n + (sum(increase(omlx_tokens_total{kind=\"cached\"}[$__range])) or vector(0)) * ($cost_openai_cached / 1000000)\n + (sum(increase(omlx_tokens_total{kind=\"completion\"}[$__range])) or vector(0)) * ($cost_openai_output / 1000000)",
           "hide": false,
@@ -154,6 +178,10 @@
       }
     },
     {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
       "description": "What this usage would have cost via API. Prices ($/M tokens) are dashboard variables; cached prompt tokens priced at cache-read. Cache-write premiums (e.g. Anthropic +25%) are not modelled. Running oMLX locally: $0. All-Time = cumulative since oMLX server start (resets on oMLX restart, cf. omlx_uptime_seconds). Range = the selected time range.",
       "fieldConfig": {
         "defaults": {
@@ -189,6 +217,10 @@
       },
       "targets": [
         {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
           "editorMode": "code",
           "expr": "((sum(omlx_tokens_total{kind=\"prompt\"}) or vector(0)) - (sum(omlx_tokens_total{kind=\"cached\"}) or vector(0))) * ($cost_openrouter_input / 1000000)\n + (sum(omlx_tokens_total{kind=\"cached\"}) or vector(0)) * ($cost_openrouter_cached / 1000000)\n + (sum(omlx_tokens_total{kind=\"completion\"}) or vector(0)) * ($cost_openrouter_output / 1000000)",
           "hide": false,
@@ -196,6 +228,10 @@
           "legendFormat": "All-Time"
         },
         {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
           "editorMode": "code",
           "expr": "((sum(increase(omlx_tokens_total{kind=\"prompt\"}[$__range])) or vector(0)) - (sum(increase(omlx_tokens_total{kind=\"cached\"}[$__range])) or vector(0))) * ($cost_openrouter_input / 1000000)\n + (sum(increase(omlx_tokens_total{kind=\"cached\"}[$__range])) or vector(0)) * ($cost_openrouter_cached / 1000000)\n + (sum(increase(omlx_tokens_total{kind=\"completion\"}[$__range])) or vector(0)) * ($cost_openrouter_output / 1000000)",
           "hide": false,
@@ -226,6 +262,10 @@
       "type": "row"
     },
     {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
       "description": "All-Time = cumulative since oMLX server start (resets on oMLX restart, cf. omlx_uptime_seconds). Range = the selected time range.",
       "fieldConfig": {
         "defaults": {
@@ -261,6 +301,10 @@
       },
       "targets": [
         {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
           "editorMode": "code",
           "expr": "sum(omlx_requests_total)",
           "hide": false,
@@ -268,6 +312,10 @@
           "legendFormat": "All-Time"
         },
         {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
           "editorMode": "code",
           "expr": "sum(increase(omlx_requests_total[$__range]))",
           "hide": false,
@@ -285,6 +333,10 @@
       }
     },
     {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
       "description": "Prompt tokens (includes cached). All-Time = cumulative since oMLX server start (resets on oMLX restart, cf. omlx_uptime_seconds). Range = the selected time range.",
       "fieldConfig": {
         "defaults": {
@@ -320,6 +372,10 @@
       },
       "targets": [
         {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
           "editorMode": "code",
           "expr": "sum(omlx_tokens_total{kind=\"prompt\"})",
           "hide": false,
@@ -327,6 +383,10 @@
           "legendFormat": "All-Time"
         },
         {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
           "editorMode": "code",
           "expr": "sum(increase(omlx_tokens_total{kind=\"prompt\"}[$__range]))",
           "hide": false,
@@ -344,6 +404,10 @@
       }
     },
     {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
       "description": "Prompt tokens served from cache. All-Time = cumulative since oMLX server start (resets on oMLX restart, cf. omlx_uptime_seconds). Range = the selected time range.",
       "fieldConfig": {
         "defaults": {
@@ -379,6 +443,10 @@
       },
       "targets": [
         {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
           "editorMode": "code",
           "expr": "sum(omlx_tokens_total{kind=\"cached\"})",
           "hide": false,
@@ -386,6 +454,10 @@
           "legendFormat": "All-Time"
         },
         {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
           "editorMode": "code",
           "expr": "sum(increase(omlx_tokens_total{kind=\"cached\"}[$__range]))",
           "hide": false,
@@ -403,6 +475,10 @@
       }
     },
     {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
       "description": "cached / prompt tokens; 0% when the range has no traffic. All-Time = cumulative since oMLX server start (resets on oMLX restart, cf. omlx_uptime_seconds). Range = the selected time range.",
       "fieldConfig": {
         "defaults": {
@@ -438,6 +514,10 @@
       },
       "targets": [
         {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
           "editorMode": "code",
           "expr": "avg(omlx_cache_efficiency) / 100",
           "hide": false,
@@ -445,6 +525,10 @@
           "legendFormat": "All-Time"
         },
         {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
           "editorMode": "code",
           "expr": "(sum(increase(omlx_tokens_total{kind=\"cached\"}[$__range])) or vector(0)) / clamp_min((sum(increase(omlx_tokens_total{kind=\"prompt\"}[$__range])) or vector(0)), 1)",
           "hide": false,
@@ -462,6 +546,10 @@
       }
     },
     {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
       "description": "Mean prefill tokens/s since oMLX server start (title mirrors oMLX's own dashboard; oMLX reports lifetime means only).",
       "fieldConfig": {
         "defaults": {
@@ -497,6 +585,10 @@
       },
       "targets": [
         {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
           "editorMode": "code",
           "expr": "avg(omlx_avg_prefill_tps)",
           "hide": false,
@@ -513,6 +605,10 @@
       }
     },
     {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
       "description": "Mean generation tokens/s since oMLX server start.",
       "fieldConfig": {
         "defaults": {
@@ -548,6 +644,10 @@
       },
       "targets": [
         {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
           "editorMode": "code",
           "expr": "avg(omlx_avg_generation_tps)",
           "hide": false,
@@ -577,6 +677,10 @@
       "type": "row"
     },
     {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
       "description": "Resets on oMLX restart; rate() handles the reset.",
       "fieldConfig": {
         "defaults": {
@@ -605,6 +709,10 @@
       },
       "targets": [
         {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
           "editorMode": "code",
           "expr": "sum(rate(omlx_requests_total[$__rate_interval]))",
           "hide": false,
@@ -623,6 +731,10 @@
       }
     },
     {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
       "description": "prompt includes cached; toggle the cached series in the legend.",
       "fieldConfig": {
         "defaults": {
@@ -651,6 +763,10 @@
       },
       "targets": [
         {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
           "editorMode": "code",
           "expr": "sum by (kind) (rate(omlx_tokens_total{kind!=\"cached\"}[$__rate_interval]))",
           "hide": false,
@@ -658,6 +774,10 @@
           "legendFormat": "{{kind}}"
         },
         {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
           "editorMode": "code",
           "expr": "sum by (kind) (rate(omlx_tokens_total{kind=\"cached\"}[$__rate_interval]))",
           "hide": true,
@@ -676,6 +796,10 @@
       }
     },
     {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
       "description": "Prompt + completion tokens per 24h window (rolling, anchored to now \u2014 not calendar days). Counters reset on oMLX restart; increase() handles it. Set the time range to the last 7 days or more.",
       "fieldConfig": {
         "defaults": {
@@ -704,6 +828,10 @@
       },
       "targets": [
         {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
           "editorMode": "code",
           "expr": "sum(increase(omlx_tokens_total{kind=\"prompt\"}[1d]))",
           "hide": false,
@@ -711,6 +839,10 @@
           "legendFormat": "prompt"
         },
         {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
           "editorMode": "code",
           "expr": "sum(increase(omlx_tokens_total{kind=\"completion\"}[1d]))",
           "hide": false,
@@ -744,6 +876,10 @@
       "type": "row"
     },
     {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
       "description": "",
       "fieldConfig": {
         "defaults": {
@@ -772,6 +908,10 @@
       },
       "targets": [
         {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
           "editorMode": "code",
           "expr": "omlx_active_requests",
           "hide": false,
@@ -779,6 +919,10 @@
           "legendFormat": "active"
         },
         {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
           "editorMode": "code",
           "expr": "omlx_waiting_requests",
           "hide": false,
@@ -797,6 +941,10 @@
       }
     },
     {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
       "description": "Resident model footprints; series absent = model unloaded.",
       "fieldConfig": {
         "defaults": {
@@ -825,6 +973,10 @@
       },
       "targets": [
         {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
           "editorMode": "code",
           "expr": "omlx_model_memory_bytes{kind=\"actual\"}",
           "hide": false,
@@ -843,6 +995,10 @@
       }
     },
     {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
       "description": "",
       "fieldConfig": {
         "defaults": {
@@ -871,6 +1027,10 @@
       },
       "targets": [
         {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
           "editorMode": "code",
           "expr": "omlx_model_memory_pool_bytes{kind=\"used\"}",
           "hide": false,
@@ -878,6 +1038,10 @@
           "legendFormat": "pool used"
         },
         {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
           "editorMode": "code",
           "expr": "omlx_model_memory_pool_bytes{kind=\"max\"}",
           "hide": false,
@@ -885,6 +1049,10 @@
           "legendFormat": "pool max"
         },
         {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
           "editorMode": "code",
           "expr": "omlx_memory_pressure_bytes{level=\"current\"}",
           "hide": false,
@@ -892,6 +1060,10 @@
           "legendFormat": "pressure current"
         },
         {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
           "editorMode": "code",
           "expr": "omlx_memory_pressure_bytes{level=\"soft\"}",
           "hide": false,
@@ -899,6 +1071,10 @@
           "legendFormat": "pressure soft"
         },
         {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
           "editorMode": "code",
           "expr": "omlx_memory_pressure_bytes{level=\"hard\"}",
           "hide": false,
@@ -927,6 +1103,23 @@
   ],
   "templating": {
     "list": [
+      {
+        "name": "DS_PROMETHEUS",
+        "label": "Data source",
+        "type": "datasource",
+        "query": "prometheus",
+        "refresh": 1,
+        "current": {
+          "text": "prometheus",
+          "value": "prometheus"
+        },
+        "hide": 0,
+        "includeAll": false,
+        "multi": false,
+        "options": [],
+        "regex": "",
+        "skipUrlSync": false
+      },
       {
         "name": "cost_anthropic_input",
         "type": "textbox",

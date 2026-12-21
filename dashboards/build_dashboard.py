@@ -12,6 +12,7 @@ import json
 import os
 import sys
 
+DS = {"type": "prometheus", "uid": "${DS_PROMETHEUS}"}
 _panels = []
 _pid = [10]
 Y = [0]
@@ -46,7 +47,8 @@ def place(items, h, w=6):
 
 
 def target(expr, refid="A", legend=None, instant=False, fmt=None, hidden=False):
-    t = {"editorMode": "code", "expr": expr, "hide": hidden, "refId": refid}
+    t = {"datasource": DS, "editorMode": "code", "expr": expr, "hide": hidden,
+         "refId": refid}
     if legend:
         t["legendFormat"] = legend
     if instant:
@@ -60,12 +62,14 @@ def target(expr, refid="A", legend=None, instant=False, fmt=None, hidden=False):
 def stat_pair(title, tgt, unit="", desc="", decimals=None):
     """One tile showing each target's last value, side by side, legend-labeled.
 
-    Panels deliberately omit "datasource": Grafana resolves the default one.
+    Panels carry the ${DS_PROMETHEUS} datasource template variable so the
+    dashboard is self-contained under file provisioning.
     """
     defaults = {"unit": unit, "decimals": decimals,
                 "thresholds": {"mode": "absolute",
                                "steps": [{"color": "green", "value": None}]}}
     return {
+        "datasource": DS,
         "description": desc,
         "fieldConfig": {"defaults": defaults, "overrides": []},
         "id": nid(),
@@ -79,6 +83,7 @@ def stat_pair(title, tgt, unit="", desc="", decimals=None):
 
 def ts(title, tgt, unit="", desc="", tr=None):
     return {
+        "datasource": DS,
         "description": desc,
         "fieldConfig": {"defaults": {"unit": unit, "custom": {
             "drawStyle": "line", "lineWidth": 1, "fillOpacity": 10,
@@ -237,7 +242,16 @@ place([
 ], 7, 8)
 
 # ================================================================ Variables
-variables = []  # panels use the time picker; only provider prices are variables
+variables = [
+    # Self-contained datasource binding: panels reference ${DS_PROMETHEUS},
+    # so file provisioning and JSON import never depend on default-DS state.
+    # The label is what the picker bar shows; the name stays internal.
+    {"name": "DS_PROMETHEUS", "label": "Data source", "type": "datasource",
+     "query": "prometheus",
+     "refresh": 1, "current": {"text": "prometheus", "value": "prometheus"},
+     "hide": 0, "includeAll": False, "multi": False, "options": [], "regex": "",
+     "skipUrlSync": False},
+]  # panels use the time picker; only datasource + provider prices are variables
 for p, (label, i, c, o) in PROVIDERS.items():
     for kind, val, klabel in (("input", i, "input"), ("cached", c, "cache-read"),
                               ("output", o, "output")):

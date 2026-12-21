@@ -267,9 +267,10 @@ exporter counters: cumulative since oMLX server start, reset on restart) and
 editable dashboard variables in USD per million tokens (input / cache-read /
 output; cache-write premiums are not modelled).
 
-Import via Dashboards → Import → upload the JSON; panels resolve the default
-Prometheus datasource, so the datasource scraping this exporter must be the
-default one. Set the time range to ≥ 7 days for the daily token-usage bars.
+Import via Dashboards → Import → upload the JSON (or file-provision it): panels
+bind their datasource through the `DS_PROMETHEUS` dashboard variable, so the
+file is self-contained and works without a default Prometheus datasource. Set
+the time range to ≥ 7 days for the daily token-usage bars. Set the time range to ≥ 7 days for the daily token-usage bars.
 Regenerate after editing `dashboards/build_dashboard.py`
 (`python3 dashboards/build_dashboard.py`, stdlib only).
 

@@ -12,7 +12,7 @@ import json
 import os
 import sys
 
-DS = {"type": "prometheus", "uid": "${DS_PROMETHEUS}"}
+DS = {"type": "prometheus", "uid": "${DATA_SOURCE}"}
 _panels = []
 _pid = [10]
 Y = [0]
@@ -62,7 +62,7 @@ def target(expr, refid="A", legend=None, instant=False, fmt=None, hidden=False):
 def stat_pair(title, tgt, unit="", desc="", decimals=None):
     """One tile showing each target's last value, side by side, legend-labeled.
 
-    Panels carry the ${DS_PROMETHEUS} datasource template variable so the
+    Panels carry the ${DATA_SOURCE} datasource template variable so the
     dashboard is self-contained under file provisioning.
     """
     defaults = {"unit": unit, "decimals": decimals,
@@ -243,10 +243,10 @@ place([
 
 # ================================================================ Variables
 variables = [
-    # Self-contained datasource binding: panels reference ${DS_PROMETHEUS},
+    # Self-contained datasource binding: panels reference ${DATA_SOURCE},
     # so file provisioning and JSON import never depend on default-DS state.
     # The label is what the picker bar shows; the name stays internal.
-    {"name": "DS_PROMETHEUS", "label": "Data source", "type": "datasource",
+    {"name": "DATA_SOURCE", "label": "Data source", "type": "datasource",
      "query": "prometheus",
      "refresh": 1, "current": {"text": "prometheus", "value": "prometheus"},
      "hide": 0, "includeAll": False, "multi": False, "options": [], "regex": "",

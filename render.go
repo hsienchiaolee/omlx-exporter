@@ -232,7 +232,7 @@ func render(c config, results []fetchResult) string {
 		if err := json.Unmarshal(r.body, &a); err != nil {
 			log.Printf("parse %s: %v", r.target, err)
 		} else {
-			renderActivity(b, &a)
+			renderActivity(b, a.effective())
 		}
 	} else if st != nil && st.ActiveModels != nil {
 		renderActivity(b, st.ActiveModels)

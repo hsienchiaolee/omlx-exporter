@@ -331,6 +331,27 @@ func TestRenderDuplicateModelIDsCollapse(t *testing.T) {
 	}
 }
 
+func TestRenderActivityEnvelopeForms(t *testing.T) {
+	// GET /admin/api/activity payload shapes: oMLX 0.8.x flat (golden-pinned)
+	// and the newer nested "active_models" envelope (live capture 2026-12).
+	// Both must render the identical exposition.
+	core := `{"models":[{"id":"m1","active_requests":2,"waiting_requests":1,"pinned":true}],
+	 "model_memory_used":43000,"model_memory_max":1000000,
+	 "memory_pressure":{"enabled":true,"current_bytes":43000,"soft_bytes":800000,
+	  "hard_bytes":900000,"pressure_level":"ok"},
+	 "total_active_requests":2,"total_waiting_requests":1}`
+	flat := render(config{window: "90d"}, []fetchResult{okResult(targetActivity, core)})
+	nested := render(config{window: "90d"}, []fetchResult{
+		okResult(targetActivity, `{"active_models":`+core+`}`),
+	})
+	if !strings.Contains(flat, "omlx_active_requests 2") {
+		t.Fatalf("flat envelope lost its series:\n%s", flat)
+	}
+	if flat != nested {
+		t.Errorf("nested envelope renders differently:\nflat:\n%s\nnested:\n%s", flat, nested)
+	}
+}
+
 func TestPick(t *testing.T) {
 	if got := pick("", "b", "c"); got != "b" {
 		t.Errorf("pick: got %q, want b", got)

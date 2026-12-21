@@ -115,7 +115,10 @@ var engineLabels = []struct{ key, label string }{
 }
 
 // activityResponse models GET /admin/api/activity: live model/queue/memory
-// state (all of it can shrink -> gauges only).
+// state (all of it can shrink -> gauges only). Two envelope shapes observed:
+// oMLX 0.8.x serves the fields flat at top level; newer builds (live capture
+// 2026-12) nest the identical object under "active_models", mirroring the
+// stats field. Both decode; effective() picks the payload.
 type activityResponse struct {
 	Models               []activityModel `json:"models"`
 	ModelMemoryUsed      *int64          `json:"model_memory_used"`
@@ -123,6 +126,17 @@ type activityResponse struct {
 	MemoryPressure       *memoryPressure `json:"memory_pressure"`
 	TotalActiveRequests  *int64          `json:"total_active_requests"`
 	TotalWaitingRequests *int64          `json:"total_waiting_requests"`
+	// ActiveModels is the newer nested envelope, not the stats subtree.
+	ActiveModels *activityResponse `json:"active_models"`
+}
+
+// effective returns the payload to render: the nested envelope when present
+// (newer builds), else the flat fields (0.8.x captures).
+func (a *activityResponse) effective() *activityResponse {
+	if a.ActiveModels != nil {
+		return a.ActiveModels
+	}
+	return a
 }
 
 type activityModel struct {

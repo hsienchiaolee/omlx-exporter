@@ -56,9 +56,11 @@ const usageFmt = `{"enabled":true,"range":%q,"totals":{
 // upstream truth.
 const (
 	// activityCore is the shared activity subtree (live models, memory pool,
-	// pressure, queue totals). The activity endpoint serves it at top level;
-	// stats embeds the identical object as "active_models" (upstream
-	// behavior). Single-sourced to prevent fixture drift between the two.
+	// pressure, queue totals). The activity endpoint serves it nested under
+	// "active_models" (newer upstream shape; the stats endpoint embeds the
+	// identical object there too, and oMLX 0.8.x served activity flat —
+	// flat form is unit-pinned in schema tests). Single-sourced to prevent
+	// fixture drift.
 	activityCore = `"models":[
 	   {"id":"gpt-oss-20b","estimated_size":4000,"actual_size":3000,"pinned":false,
 	    "is_loading":false,"active_requests":0,"waiting_requests":0,
@@ -94,8 +96,8 @@ const (
 	    "hot_cache_size_bytes":10,"hot_cache_entries":1,
 	    "cache_rates":{"cumulative":{"prefix_hits":3,"prefix_misses":1,"prefix_tokens_saved":4096}}}]}}`
 	activityBody = `{"mock":true,
-	 "note":"pinned fixture: shape captured 2026-12 from live oMLX 0.8.x; values are smoke-pinned contract",
-	 ` + activityCore + `}`
+	 "note":"pinned fixture: nested envelope captured 2026-12 from live oMLX; values are smoke-pinned contract",
+	 "active_models":{` + activityCore + `}}`
 	serverInfoBody = `{"mock":true,"host":"127.0.0.1","port":18000,
 	 "note":"UNDOCUMENTED upstream shape; placeholder for --dump schema pinning",
 	 "aliases":["localhost","127.0.0.1"]}`

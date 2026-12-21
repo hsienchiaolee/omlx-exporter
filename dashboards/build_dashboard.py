@@ -171,10 +171,16 @@ place([
         target('sum(omlx_tokens_total{kind="prompt"})', legend="All-Time"),
         target(f"sum({INCR.format(kind='prompt')})", legend="Range"),
     ], unit="short", desc="Prompt tokens (includes cached). " + ALLTIME_DESC),
+    stat_pair("Output Tokens", [
+        target('sum(omlx_tokens_total{kind="completion"})', legend="All-Time"),
+        target(f"sum({INCR.format(kind='completion')})", legend="Range"),
+    ], unit="short", desc="Completion (output) tokens generated. " + ALLTIME_DESC),
     stat_pair("Cached Tokens", [
         target('sum(omlx_tokens_total{kind="cached"})', legend="All-Time"),
         target(f"sum({INCR.format(kind='cached')})", legend="Range"),
     ], unit="short", desc="Prompt tokens served from cache. " + ALLTIME_DESC),
+], 5, 6)
+place([
     stat_pair("Cache Efficiency", [
         target("avg(omlx_cache_efficiency) / 100", legend="All-Time"),
         target(f"{_cnt('cached', '$__range')} / clamp_min({_cnt('prompt', '$__range')}, 1)",
@@ -190,7 +196,7 @@ place([
         target("avg(omlx_avg_generation_tps)"),
     ], unit="short", decimals=1,
         desc="Mean generation tokens/s since oMLX server start."),
-], 5, 4)
+], 5, 8)
 
 # ================================================================ 3. Throughput
 row("Throughput")

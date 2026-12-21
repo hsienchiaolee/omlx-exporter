@@ -564,3 +564,19 @@ func TestFetchBodyCap(t *testing.T) {
 		t.Errorf("err = %v, want \"exceeds 16 MiB\"", res.err)
 	}
 }
+
+func TestVersionString(t *testing.T) {
+	oldV, oldB := version, build
+	t.Cleanup(func() { version, build = oldV, oldB })
+
+	version, build = "v9.9.9", "abc1234"
+	if got := versionString(); got != "9.9.9" {
+		t.Errorf("stamped version: got %q, want 9.9.9 (leading v trimmed)", got)
+	}
+
+	version, build = "", "abc1234"
+	if got := versionString(); got != "dev-abc1234" {
+		// go test reports Main.Version "(devel)", so the dev fallback applies.
+		t.Errorf("dev fallback: got %q, want dev-abc1234", got)
+	}
+}

@@ -26,6 +26,8 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"runtime/debug"
+	"strings"
 	"sync"
 	"time"
 )
@@ -33,6 +35,25 @@ import (
 // build is stamped at build time via
 // -ldflags "-X main.build=$(git rev-parse --short HEAD)".
 var build = "dev"
+
+// version is stamped at build time via
+// -ldflags "-X main.version=$(git describe --tags --always --dirty)".
+var version = ""
+
+// versionString resolves, in order: the ldflags stamp, the module version
+// embedded by "go install" (a tagged build reports its tag; a local build
+// reports "(devel)"), then the development build stamp. Stamps are stored
+// without the leading "v" so release builds print a bare version, matching
+// the omlx CLI ("omlx-exporter 0.3.1").
+func versionString() string {
+	if version != "" {
+		return strings.TrimPrefix(version, "v")
+	}
+	if bi, ok := debug.ReadBuildInfo(); ok && bi.Main.Version != "" && bi.Main.Version != "(devel)" {
+		return strings.TrimPrefix(bi.Main.Version, "v")
+	}
+	return "dev-" + build
+}
 
 const (
 	// windowToday is the window label value for the range=today response.
@@ -105,7 +126,13 @@ func main() {
 		"macOS Keychain service name for the main API key; default omlx-exporter")
 	dump := flag.String("dump", "",
 		"print raw pretty JSON for usage|today|stats|activity|server-info|device-info and exit")
+	showVersion := flag.Bool("version", false, "print version and exit")
 	flag.Parse()
+
+	if *showVersion {
+		fmt.Printf("omlx-exporter %s\n", versionString())
+		return
+	}
 
 	fc, err := loadFileConfig()
 	if err != nil {

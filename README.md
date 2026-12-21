@@ -29,6 +29,7 @@ loopback, and exposes Prometheus text-format metrics on `:9101/metrics`.
 | `--timeout` | `10s` | per-scrape upstream fetch timeout |
 | `--keychain-service` | `omlx-exporter` | macOS Keychain service name to read the main API key from |
 | `--dump` | — | print raw pretty JSON for `usage\|today\|stats\|activity\|server-info\|device-info` and exit |
+| `--version` | — | print version and exit: bare tag (`0.3.1`) for tagged builds, `0.3.1-3-gabc1234` between tags, `dev-<sha>` from plain `go build` |
 
 Non-secret settings can live in `~/.config/omlx-exporter/config.json`
 (`$XDG_CONFIG_HOME` respected) instead of flags — `keychainService`, `omlx`,

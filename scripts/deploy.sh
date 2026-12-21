@@ -37,11 +37,12 @@ secret_gate
 cd "$REPO"
 BUILD=$(git rev-parse --short HEAD 2>/dev/null) || fail "$REPO is not a git clone; deploy from a clone of this repo (the build stamp uses git rev-parse)"
 [[ -z "$(git status --porcelain)" ]] || BUILD="$BUILD-dirty"
-echo "build stamp: $BUILD"
+VER=$(git describe --tags --always --dirty 2>/dev/null) || VER="dev-$BUILD"
+echo "build stamp: $BUILD (version $VER)"
 
 echo "== build =="
 run mkdir -p "$HOME/.local/bin"
-run env GOOS=darwin GOARCH=arm64 go build -ldflags "-X main.build=$BUILD" -o "$BIN" .
+run env GOOS=darwin GOARCH=arm64 go build -ldflags "-X main.build=$BUILD -X main.version=$VER" -o "$BIN" .
 echo "binary: $BIN"
 
 echo "== LaunchAgent =="

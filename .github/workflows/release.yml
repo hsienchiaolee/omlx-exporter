@@ -25,7 +25,7 @@ jobs:
           GOOS: darwin
           GOARCH: ${{ matrix.arch }}
         run: |
-          go build -ldflags "-X main.build=$(git rev-parse --short HEAD)" -o omlx-exporter .
+          go build -ldflags "-X main.build=$(git rev-parse --short HEAD) -X main.version=$(git describe --tags --always --dirty)" -o omlx-exporter .
           tar czf "${ASSET}.tar.gz" omlx-exporter LICENSE README.md
           sha256sum "${ASSET}.tar.gz" > "${ASSET}.tar.gz.sha256"
       - name: upload to release

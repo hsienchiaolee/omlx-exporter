@@ -235,7 +235,7 @@ func render(c config, results []fetchResult) string {
 			renderActivity(b, a.effective())
 		}
 	} else if st != nil && st.ActiveModels != nil {
-		renderActivity(b, st.ActiveModels)
+		renderActivity(b, st.ActiveModels.effective())
 	}
 
 	return b.String()

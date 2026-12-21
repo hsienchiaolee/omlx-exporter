@@ -350,6 +350,17 @@ func TestRenderActivityEnvelopeForms(t *testing.T) {
 	if flat != nested {
 		t.Errorf("nested envelope renders differently:\nflat:\n%s\nnested:\n%s", flat, nested)
 	}
+	for _, tc := range []struct {
+		name, body string
+	}{
+		{"null envelope falls back to flat", `{"active_models":null,` + core[1:]},
+		{"empty envelope must not shadow flat fields", `{"active_models":{},` + core[1:]},
+		{"double nesting unwraps", `{"active_models":{"active_models":` + core + `}}`},
+	} {
+		if got := render(config{window: "90d"}, []fetchResult{okResult(targetActivity, tc.body)}); got != flat {
+			t.Errorf("%s:\n%s", tc.name, got)
+		}
+	}
 }
 
 func TestPick(t *testing.T) {

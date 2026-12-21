@@ -130,13 +130,23 @@ type activityResponse struct {
 	ActiveModels *activityResponse `json:"active_models"`
 }
 
-// effective returns the payload to render: the nested envelope when present
-// (newer builds), else the flat fields (0.8.x captures).
+// effective returns the payload to render: the nested envelope when it
+// carries data (newer builds), else the flat fields (0.8.x captures). An
+// empty nested envelope ({} — e.g. an encoder emitting a nil sub-struct)
+// must not shadow valid flat fields; a bounded unwrap also survives
+// double-nested payloads. "models":[] counts as data: nested, genuinely idle.
 func (a *activityResponse) effective() *activityResponse {
-	if a.ActiveModels != nil {
-		return a.ActiveModels
+	for n, depth := a.ActiveModels, 0; n != nil && depth < 2; n, depth = n.ActiveModels, depth+1 {
+		if n.hasData() {
+			return n
+		}
 	}
 	return a
+}
+
+func (a *activityResponse) hasData() bool {
+	return a.Models != nil || a.ModelMemoryUsed != nil || a.ModelMemoryMax != nil ||
+		a.MemoryPressure != nil || a.TotalActiveRequests != nil || a.TotalWaitingRequests != nil
 }
 
 type activityModel struct {

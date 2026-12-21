@@ -48,10 +48,11 @@ const usageFmt = `{"enabled":true,"range":%q,"totals":{
 	"cache_efficiency":0.3333,"generation_tps":20.0,"prefill_tps":600.0,"average_request_seconds":11.43},
  "models":%s}`
 
-// Pinned fixtures: statsBody/activityBody carry the shapes captured 2026-12
-// from live oMLX 0.8.x (field mapping in schemas.go; values are smoke-pinned
-// contract, see AGENTS.md). serverInfoBody/deviceInfoBody are capture-only
-// placeholders for --dump (the exporter does not decode them). All these
+// Pinned fixtures: statsBody carries the 0.8.x shape; activityBody carries the
+// newer nested envelope (the 0.8.x flat form is pinned by the golden and
+// TestRenderActivityEnvelopeForms). Field mapping in schemas.go; values are
+// smoke-pinned contract, see AGENTS.md. serverInfoBody/deviceInfoBody are
+// capture-only placeholders for --dump (the exporter does not decode them).
 // upstream shapes are undocumented: do not treat the field names below as
 // upstream truth.
 const (

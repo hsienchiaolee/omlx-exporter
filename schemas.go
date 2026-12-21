@@ -72,11 +72,13 @@ type usageAggregate struct {
 // Pinned cumulative mapping (was TODO(pinned-cumulative-mapping))
 // ---------------------------------------------------------------------------
 // stats?scope=alltime and activity shapes below were pinned 2026-12 from
-// `--dump` captures of a live oMLX 0.8.x server; endpoints are undocumented
-// upstream. Field classification rule (invariant): a field is decoded as a
-// counter (TYPE counter, *_total) only when captures prove it never decreases
-// between scrapes (cumulative since oMLX server start; oMLX restarts reset
-// them, which increase() handles). Anything that can shrink is a gauge;
+// live `--dump` captures (stats: oMLX 0.8.x; activity: the 0.8.x flat form and
+// the newer nested `active_models` envelope — see activityResponse); endpoints
+// are undocumented upstream. Field classification rule (invariant): a field is
+// decoded as a counter (TYPE counter, *_total) only when captures prove it
+// never decreases between scrapes (cumulative totals; upstream persists them
+// in ~/.omlx/stats.json with explicit clear controls; increase() handles any
+// reset). Anything that can shrink is a gauge;
 // null/absent fields omit their series, never zero. Re-capture after major
 // oMLX upgrades to detect schema drift.
 

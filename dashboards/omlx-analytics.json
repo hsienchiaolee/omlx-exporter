@@ -15,7 +15,7 @@
       }
     ]
   },
-  "description": "oMLX analytics: API-cost comparison and Serving Stats, each in All-Time (since oMLX server start) and Range (the selected time range) variants, plus throughput trends and live state. Prices are dashboard variables.",
+  "description": "oMLX analytics: API-cost comparison and Serving Stats, counter tiles in All-Time (cumulative totals) and Range (the selected time range) variants, plus throughput trends and live state. Prices are dashboard variables.",
   "editable": true,
   "fiscalYearStartMonth": 0,
   "graphTooltip": 1,
@@ -40,7 +40,7 @@
         "type": "prometheus",
         "uid": "${DATA_SOURCE}"
       },
-      "description": "What this usage would have cost via API. Prices ($/M tokens) are dashboard variables; cached prompt tokens priced at cache-read. Cache-write premiums (e.g. Anthropic +25%) are not modelled. Running oMLX locally: $0. All-Time = cumulative since oMLX server start (resets on oMLX restart, cf. omlx_uptime_seconds). Range = the selected time range.",
+      "description": "What this usage would have cost via API. Prices ($/M tokens) are dashboard variables; cached prompt tokens priced at cache-read. Cache-write premiums (e.g. Anthropic +25%) are not modelled. Running oMLX locally: $0. All-Time = cumulative totals persisted by oMLX (~/.omlx/stats.json; cleared via oMLX's own clear controls). Range = the selected time range.",
       "fieldConfig": {
         "defaults": {
           "unit": "currencyUSD",
@@ -111,7 +111,7 @@
         "type": "prometheus",
         "uid": "${DATA_SOURCE}"
       },
-      "description": "What this usage would have cost via API. Prices ($/M tokens) are dashboard variables; cached prompt tokens priced at cache-read. Cache-write premiums (e.g. Anthropic +25%) are not modelled. Running oMLX locally: $0. All-Time = cumulative since oMLX server start (resets on oMLX restart, cf. omlx_uptime_seconds). Range = the selected time range.",
+      "description": "What this usage would have cost via API. Prices ($/M tokens) are dashboard variables; cached prompt tokens priced at cache-read. Cache-write premiums (e.g. Anthropic +25%) are not modelled. Running oMLX locally: $0. All-Time = cumulative totals persisted by oMLX (~/.omlx/stats.json; cleared via oMLX's own clear controls). Range = the selected time range.",
       "fieldConfig": {
         "defaults": {
           "unit": "currencyUSD",
@@ -182,7 +182,7 @@
         "type": "prometheus",
         "uid": "${DATA_SOURCE}"
       },
-      "description": "What this usage would have cost via API. Prices ($/M tokens) are dashboard variables; cached prompt tokens priced at cache-read. Cache-write premiums (e.g. Anthropic +25%) are not modelled. Running oMLX locally: $0. All-Time = cumulative since oMLX server start (resets on oMLX restart, cf. omlx_uptime_seconds). Range = the selected time range.",
+      "description": "What this usage would have cost via API. Prices ($/M tokens) are dashboard variables; cached prompt tokens priced at cache-read. Cache-write premiums (e.g. Anthropic +25%) are not modelled. Running oMLX locally: $0. All-Time = cumulative totals persisted by oMLX (~/.omlx/stats.json; cleared via oMLX's own clear controls). Range = the selected time range.",
       "fieldConfig": {
         "defaults": {
           "unit": "currencyUSD",
@@ -266,7 +266,7 @@
         "type": "prometheus",
         "uid": "${DATA_SOURCE}"
       },
-      "description": "All-Time = cumulative since oMLX server start (resets on oMLX restart, cf. omlx_uptime_seconds). Range = the selected time range.",
+      "description": "All-Time = cumulative totals persisted by oMLX (~/.omlx/stats.json; cleared via oMLX's own clear controls). Range = the selected time range.",
       "fieldConfig": {
         "defaults": {
           "unit": "short",
@@ -337,7 +337,7 @@
         "type": "prometheus",
         "uid": "${DATA_SOURCE}"
       },
-      "description": "Prompt tokens (includes cached; see Cache Efficiency for the cached share). All-Time = cumulative since oMLX server start (resets on oMLX restart, cf. omlx_uptime_seconds). Range = the selected time range.",
+      "description": "Prompt tokens (includes cached; see Cache Efficiency for the cached share). All-Time = cumulative totals persisted by oMLX (~/.omlx/stats.json; cleared via oMLX's own clear controls). Range = the selected time range.",
       "fieldConfig": {
         "defaults": {
           "unit": "short",
@@ -408,7 +408,7 @@
         "type": "prometheus",
         "uid": "${DATA_SOURCE}"
       },
-      "description": "Completion (output) tokens generated. All-Time = cumulative since oMLX server start (resets on oMLX restart, cf. omlx_uptime_seconds). Range = the selected time range.",
+      "description": "Completion (output) tokens generated. All-Time = cumulative totals persisted by oMLX (~/.omlx/stats.json; cleared via oMLX's own clear controls). Range = the selected time range.",
       "fieldConfig": {
         "defaults": {
           "unit": "short",
@@ -479,7 +479,7 @@
         "type": "prometheus",
         "uid": "${DATA_SOURCE}"
       },
-      "description": "cached / prompt tokens; 0% when the range has no traffic. All-Time = cumulative since oMLX server start (resets on oMLX restart, cf. omlx_uptime_seconds). Range = the selected time range.",
+      "description": "cached / prompt tokens; 0% when the range has no traffic. All-Time = cumulative totals persisted by oMLX (~/.omlx/stats.json; cleared via oMLX's own clear controls). Range = the selected time range.",
       "fieldConfig": {
         "defaults": {
           "unit": "percentunit",
@@ -550,7 +550,7 @@
         "type": "prometheus",
         "uid": "${DATA_SOURCE}"
       },
-      "description": "Mean prefill tokens/s since oMLX server start (title mirrors oMLX's own dashboard; oMLX reports lifetime means only).",
+      "description": "Mean prefill tokens/s over oMLX's lifetime (title mirrors oMLX's own dashboard; oMLX reports lifetime means only).",
       "fieldConfig": {
         "defaults": {
           "unit": "short",
@@ -609,7 +609,7 @@
         "type": "prometheus",
         "uid": "${DATA_SOURCE}"
       },
-      "description": "Mean generation tokens/s since oMLX server start.",
+      "description": "Mean generation tokens/s over oMLX's lifetime.",
       "fieldConfig": {
         "defaults": {
           "unit": "short",
@@ -681,7 +681,7 @@
         "type": "prometheus",
         "uid": "${DATA_SOURCE}"
       },
-      "description": "Resets on oMLX restart; rate() handles the reset.",
+      "description": "rate() handles any counter reset.",
       "fieldConfig": {
         "defaults": {
           "unit": "reqps",
@@ -800,7 +800,7 @@
         "type": "prometheus",
         "uid": "${DATA_SOURCE}"
       },
-      "description": "Prompt + completion tokens per 24h window (rolling, anchored to now \u2014 not calendar days). Counters reset on oMLX restart; increase() handles it. Set the time range to the last 7 days or more.",
+      "description": "Prompt + completion tokens per 24h window (rolling, anchored to now \u2014 not calendar days). increase() handles any counter reset. Set the time range to the last 7 days or more.",
       "fieldConfig": {
         "defaults": {
           "unit": "short",

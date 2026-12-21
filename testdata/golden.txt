@@ -56,9 +56,9 @@ omlx_usage_window_seconds{model="q \"x\"/y",kind="generation",window="today"} 2.
 omlx_usage_window_seconds{model="q \"x\"/y",kind="generation",window="90d"} 2.25
 omlx_usage_window_seconds{model="q \"x\"/y",kind="request",window="today"} 4
 omlx_usage_window_seconds{model="q \"x\"/y",kind="request",window="90d"} 4
-# HELP omlx_requests_total Requests served. Cumulative since oMLX server start; resets on oMLX restart (increase() handles the reset).
+# HELP omlx_requests_total Requests served. Cumulative total; upstream persists (stats.json, explicit clears); increase() handles resets.
 # TYPE omlx_requests_total counter
-# HELP omlx_tokens_total Tokens served per kind (prompt includes cached; cached is a subset; served = prompt+completion). Cumulative since oMLX server start; resets on oMLX restart (increase() handles the reset).
+# HELP omlx_tokens_total Tokens served per kind (prompt includes cached; cached is a subset; served = prompt+completion). Cumulative total; upstream persists (stats.json, explicit clears); increase() handles resets.
 # TYPE omlx_tokens_total counter
 # HELP omlx_uptime_seconds Seconds since oMLX server start; resets on restart.
 # TYPE omlx_uptime_seconds gauge
@@ -72,23 +72,23 @@ omlx_usage_window_seconds{model="q \"x\"/y",kind="request",window="90d"} 4
 # TYPE omlx_api_key_set gauge
 # HELP omlx_server_info Server identity and engine versions as labels; value is always 1.
 # TYPE omlx_server_info gauge
-# HELP omlx_kv_cache_hits_total KV-cache lookup hits per model. Cumulative since oMLX server start; resets on oMLX restart (increase() handles the reset).
+# HELP omlx_kv_cache_hits_total KV-cache lookup hits per model. Cumulative total; upstream persists (stats.json, explicit clears); increase() handles resets.
 # TYPE omlx_kv_cache_hits_total counter
-# HELP omlx_kv_cache_misses_total KV-cache lookup misses per model. Cumulative since oMLX server start; resets on oMLX restart (increase() handles the reset).
+# HELP omlx_kv_cache_misses_total KV-cache lookup misses per model. Cumulative total; upstream persists (stats.json, explicit clears); increase() handles resets.
 # TYPE omlx_kv_cache_misses_total counter
-# HELP omlx_kv_cache_evictions_total KV-cache evictions per model. Cumulative since oMLX server start; resets on oMLX restart (increase() handles the reset).
+# HELP omlx_kv_cache_evictions_total KV-cache evictions per model. Cumulative total; upstream persists (stats.json, explicit clears); increase() handles resets.
 # TYPE omlx_kv_cache_evictions_total counter
-# HELP omlx_kv_cache_saves_total KV-cache saves per model. Cumulative since oMLX server start; resets on oMLX restart (increase() handles the reset).
+# HELP omlx_kv_cache_saves_total KV-cache saves per model. Cumulative total; upstream persists (stats.json, explicit clears); increase() handles resets.
 # TYPE omlx_kv_cache_saves_total counter
-# HELP omlx_kv_cache_loads_total KV-cache loads per model. Cumulative since oMLX server start; resets on oMLX restart (increase() handles the reset).
+# HELP omlx_kv_cache_loads_total KV-cache loads per model. Cumulative total; upstream persists (stats.json, explicit clears); increase() handles resets.
 # TYPE omlx_kv_cache_loads_total counter
-# HELP omlx_kv_cache_errors_total KV-cache errors per model. Cumulative since oMLX server start; resets on oMLX restart (increase() handles the reset).
+# HELP omlx_kv_cache_errors_total KV-cache errors per model. Cumulative total; upstream persists (stats.json, explicit clears); increase() handles resets.
 # TYPE omlx_kv_cache_errors_total counter
-# HELP omlx_prefix_cache_hits_total Cumulative prefix-cache lookup hits per model. Cumulative since oMLX server start; resets on oMLX restart (increase() handles the reset).
+# HELP omlx_prefix_cache_hits_total Cumulative prefix-cache lookup hits per model. Cumulative total; upstream persists (stats.json, explicit clears); increase() handles resets.
 # TYPE omlx_prefix_cache_hits_total counter
-# HELP omlx_prefix_cache_misses_total Cumulative prefix-cache lookup misses per model. Cumulative since oMLX server start; resets on oMLX restart (increase() handles the reset).
+# HELP omlx_prefix_cache_misses_total Cumulative prefix-cache lookup misses per model. Cumulative total; upstream persists (stats.json, explicit clears); increase() handles resets.
 # TYPE omlx_prefix_cache_misses_total counter
-# HELP omlx_prefix_tokens_saved_total Prompt tokens not re-prefilled thanks to the prefix cache, per model. Cumulative since oMLX server start; resets on oMLX restart (increase() handles the reset).
+# HELP omlx_prefix_tokens_saved_total Prompt tokens not re-prefilled thanks to the prefix cache, per model. Cumulative total; upstream persists (stats.json, explicit clears); increase() handles resets.
 # TYPE omlx_prefix_tokens_saved_total counter
 # HELP omlx_kv_cache_indexed_blocks KV-cache blocks currently indexed per model. GAUGE.
 # TYPE omlx_kv_cache_indexed_blocks gauge

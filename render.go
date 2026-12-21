@@ -280,7 +280,7 @@ func boolP(p *bool) (string, bool) {
 	return v, true
 }
 
-const counterResets = "Cumulative since oMLX server start; resets on oMLX restart (increase() handles the reset)."
+const counterResets = "Cumulative total; upstream persists (stats.json, explicit clears); increase() handles resets."
 
 // Family help strings, named so metric tables stay under the line-length
 // limit and each family's HELP text is single-sourced across its kind rows.

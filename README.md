@@ -25,11 +25,11 @@ loopback, and exposes Prometheus text-format metrics on `:9101/metrics`.
 |----------------------|-------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `--listen`           | `0.0.0.0:9101`          | address for `GET /metrics`                                                                                                                                        |
 | `--omlx`             | `http://127.0.0.1:8000` | oMLX base URL — **must be loopback**                                                                                                                              |
-| `--window`           | `90d`                   | usage range polled (`24h`, `7d`, `90d`); grammar `digits` + `m/h/d/w`; `today` is reserved (the `range=today` scrape owns that label); becomes the `window` label |
+| `--window`           | `90d`                   | usage range polled (`7d`, `30d`, `90d`); grammar `digits` + `m/h/d/w`; ranges outside upstream's set (`today`/`yesterday`/`7d`/`30d`/`90d`/`month`) return 422 (target shows down); `today` is reserved (the `range=today` scrape owns that label); becomes the `window` label |
 | `--timeout`          | `10s`                   | per-scrape upstream fetch timeout                                                                                                                                 |
 | `--keychain-service` | `omlx-exporter`         | macOS Keychain service name to read the main API key from                                                                                                         |
 | `--dump`             | —                       | print raw pretty JSON for `usage\|today\|stats\|activity\|server-info\|device-info` and exit                                                                      |
-| `--version`          | —                       | print version and exit: bare tag (`0.3.1`) for tagged builds, `0.3.1-3-gabc1234` between tags, `dev-<sha>` from plain `go build`                                  |
+| `--version`          | —                       | print version and exit: bare tag (`0.3.1`) for tagged builds, `0.3.1-3-gabc1234` between tags, `dev-<sha>` for stamped dev builds (`deploy.sh`), `dev-dev` from a plain `go build`                                  |
 
 Non-secret settings can live in `~/.config/omlx-exporter/config.json`
 (`$XDG_CONFIG_HOME` respected) instead of flags — `keychainService`, `omlx`,
@@ -66,8 +66,9 @@ with the `--timeout` budget:
 
 ## Metrics
 
-Two kinds: `*_total` **counters** (cumulative since oMLX server start — safe
-with `increase()`; they reset when oMLX restarts, which `increase()` handles)
+Two kinds: `*_total` **counters** (monotonic cumulative totals — upstream
+persists them in `~/.omlx/stats.json` with explicit clear controls, so treat
+reset-on-restart as unproven; use `increase()`, safe under any reset)
 and **gauges** (window aggregates and live state). Model IDs go in the `model`
 label (backslash, quote, newline, and tab are escaped, CR is dropped — per the
 exposition format); label `window` is `today` for the `range=today` response
@@ -88,7 +89,7 @@ full names sharing the shown prefix/suffix (e.g.
 | `omlx_usage_window_cache_efficiency`                                                   | `model`, `window`                                                           | `cached/prompt`; omitted when null                                              |
 | `omlx_usage_window_generation_tps`                                                     | `model`, `window`                                                           | `sum(output)/sum(generation seconds)`; omitted when null                        |
 | `omlx_usage_window_prefill_tps`                                                        | `model`, `window`                                                           | omitted when null                                                               |
-| `omlx_requests_total`                                                                  | —                                                                           | counter: requests served since oMLX server start                                |
+| `omlx_requests_total`                                                                  | —                                                                           | counter: cumulative requests served (totals persist in oMLX; see Metrics)       |
 | `omlx_tokens_total`                                                                    | `kind` = `prompt`\|`completion`\|`cached`                                   | counter: `prompt` includes `cached`; served = prompt+completion                 |
 | `omlx_uptime_seconds`                                                                  | —                                                                           | seconds since oMLX server start; gauge, resets on restart                       |
 | `omlx_avg_prefill_tps`, `omlx_avg_generation_tps`                                      | —                                                                           | lifetime means; gauges                                                          |
@@ -126,7 +127,8 @@ Null (or absent) upstream speed fields mean **the series is omitted**, not zero.
 
 `/admin/api/stats`, `/admin/api/activity`, `/admin/api/server-info` and
 `/admin/api/device-info` are **undocumented upstream**. The stats and activity
-shapes are pinned from live captures (oMLX 0.8.x, 2026-12) and decoded in
+shapes are pinned from live captures (oMLX 0.8.x flat + the newer nested
+envelope, 2026-12) and decoded in
 `schemas.go`, with the counter/gauge classification rule stated there (a field
 is exported as a counter only when captures prove it never decreases between
 scrapes). `server-info` and `device-info` are capture-only: `--dump` records
@@ -259,18 +261,19 @@ scrape_configs:
 
 ## Grafana dashboard
 
-`dashboards/omlx-analytics.json` — analytics mirroring oMLX's own dashboard, with
-an "Estimated API cost" row answering "what would this usage have cost on
-Anthropic / OpenAI / OpenRouter". Every headline tile shows **All-Time** (the
-exporter counters: cumulative since oMLX server start, reset on restart) and
-**Range** (`increase()` over the Grafana time picker). Provider prices are
+`dashboards/omlx-analytics.json` — analytics built on oMLX's serving-statistics
+tiles (plus Output Tokens), leading with an "Estimated API cost" row answering
+"what would this usage have cost on Anthropic / OpenAI / OpenRouter". Counter
+tiles show **All-Time** (the exporter counters: cumulative totals persisted by
+oMLX) and **Range** (`increase()` over the Grafana time picker); the two speed
+tiles show lifetime means (oMLX exposes only means). Provider prices are
 editable dashboard variables in USD per million tokens (input / cache-read /
 output; cache-write premiums are not modelled).
 
 Import via Dashboards → Import → upload the JSON (or file-provision it): panels
-bind their datasource through the `DS_PROMETHEUS` dashboard variable, so the
+bind their datasource through the `DATA_SOURCE` dashboard variable, so the
 file is self-contained and works without a default Prometheus datasource. Set
-the time range to ≥ 7 days for the daily token-usage bars. Set the time range to ≥ 7 days for the daily token-usage bars.
+the time range to ≥ 7 days for the daily token-usage bars.
 Regenerate after editing `dashboards/build_dashboard.py`
 (`python3 dashboards/build_dashboard.py`, stdlib only).
 

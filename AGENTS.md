@@ -9,6 +9,7 @@ standard library only — **never add dependencies**. `package main` split by
 concern: `config.go` (settings cascade + key sources), `schemas.go` (upstream
 payload types + the pinned counter/gauge classification rule), `scrape.go`
 (fetch fan-out), `render.go` (text format 0.0.4), `main.go` (flags + server).
+`dashboards/` holds the Grafana dashboard + its generator (see Conventions).
 
 ## Commands
 
@@ -42,8 +43,9 @@ gofmt -l . && go vet ./... && golangci-lint run && go test -race ./... && go bui
   expose them with counter semantics. `*_total` counters come only from the
   pinned mapping in `schemas.go` (the "Pinned cumulative mapping" header
   states the rule: a field is a counter only when live `--dump` captures
-  prove it never decreases between scrapes; oMLX restarts reset them, which
-  `increase()` handles). Adding counter fields requires fresh captures plus
+  prove it never decreases between scrapes; upstream persists these totals
+  in `~/.omlx/stats.json` with explicit clear controls — reset-on-restart is
+  unproven, and `increase()` handles any reset). Adding counter fields requires fresh captures plus
   mock+smoke fixtures in the same commit; `test/smoke.sh` fails on any
   `*_total` family outside the pinned set.
 - **Mock fixtures are smoke-pinned contract.** `test/mock/main.go` values are
@@ -77,6 +79,10 @@ gofmt -l . && go vet ./... && golangci-lint run && go test -race ./... && go bui
 - `scripts/common.sh` is shared by `deploy.sh` (dev, build-from-clone) and
   `install.sh` (release binary, checksum-verified). Gate/plist logic changes
   go there, and must keep `--dry-run` side-effect-free.
+- `dashboards/omlx-analytics.json` is generated — edit
+  `dashboards/build_dashboard.py` and regenerate with
+  `python3 dashboards/build_dashboard.py` (stdlib only); never hand-edit the
+  JSON (the next regeneration silently drops the change).
 - The install secret gate mirrors the exporter's keychain lookup exactly
   (same binary path, account resolution, and config-file `keychainService`).
 

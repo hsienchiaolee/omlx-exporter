@@ -2,7 +2,7 @@
 """Build omlx-analytics.json (Grafana dashboard), written next to this script.
 
 Cost + Serving Stats tiles each show All-Time (exporter counters from oMLX
-`stats?scope=alltime`, cumulative since oMLX server start — reset on restart)
+`stats?scope=alltime`: cumulative totals persisted by oMLX — see ALLTIME_DESC)
 vs Range (`increase(...[$__range])`, follows the Grafana time picker).
 API-cost comparison leads. Regenerate after editing: `python3 build_dashboard.py`.
 
@@ -114,8 +114,8 @@ PRICING_NOTES = {
 COST_DESC = ("What this usage would have cost via API. Prices ($/M tokens) are dashboard "
              "variables; cached prompt tokens priced at cache-read. Cache-write premiums "
              "(e.g. Anthropic +25%) are not modelled. Running oMLX locally: $0.")
-ALLTIME_DESC = ("All-Time = cumulative since oMLX server start (resets on oMLX restart, "
-                "cf. omlx_uptime_seconds). Range = the selected time range.")
+ALLTIME_DESC = ("All-Time = cumulative totals persisted by oMLX (~/.omlx/stats.json; "
+                "cleared via oMLX's own clear controls). Range = the selected time range.")
 
 
 def _cnt(kind, win=""):
@@ -187,12 +187,12 @@ place([
     stat_pair("Prompt Processing (excl. cached)", [
         target("avg(omlx_avg_prefill_tps)"),
     ], unit="short", decimals=1,
-        desc="Mean prefill tokens/s since oMLX server start (title mirrors oMLX's "
+        desc="Mean prefill tokens/s over oMLX's lifetime (title mirrors oMLX's "
              "own dashboard; oMLX reports lifetime means only)."),
     stat_pair("Token Generation", [
         target("avg(omlx_avg_generation_tps)"),
     ], unit="short", decimals=1,
-        desc="Mean generation tokens/s since oMLX server start."),
+        desc="Mean generation tokens/s over oMLX's lifetime."),
 ], 5, 12)
 
 # ================================================================ 3. Throughput
@@ -206,8 +206,8 @@ daily = ts(
     ],
     unit="short",
     desc="Prompt + completion tokens per 24h window (rolling, anchored to now — "
-         "not calendar days). Counters reset on oMLX restart; increase() handles "
-         "it. Set the time range to the last 7 days or more.",
+         "not calendar days). increase() handles any counter reset. "
+         "Set the time range to the last 7 days or more.",
 )
 daily["interval"] = "1d"
 daily["maxDataPoints"] = 31
@@ -216,7 +216,7 @@ daily["fieldConfig"]["defaults"]["custom"].update(
 place([
     ts("Requests / second",
        [target("sum(rate(omlx_requests_total[$__rate_interval]))", legend="requests/s")],
-       unit="reqps", desc="Resets on oMLX restart; rate() handles the reset."),
+       unit="reqps", desc="rate() handles any counter reset."),
     ts("Tokens / second",
        [target('sum by (kind) (rate(omlx_tokens_total{kind!="cached"}[$__rate_interval]))',
                legend="{{kind}}"),
@@ -271,8 +271,8 @@ dash = {
                               "enable": True, "hide": True,
                               "iconColor": "rgba(0, 211, 255, 1)",
                               "name": "Annotations & Alerts", "type": "dashboard"}]},
-    "description": "oMLX analytics: API-cost comparison and Serving Stats, each in "
-                   "All-Time (since oMLX server start) and Range (the selected time "
+    "description": "oMLX analytics: API-cost comparison and Serving Stats, counter "
+                   "tiles in All-Time (cumulative totals) and Range (the selected time "
                    "range) variants, plus throughput trends and live state. Prices "
                    "are dashboard variables.",
     "editable": True, "fiscalYearStartMonth": 0, "graphTooltip": 1, "id": None,

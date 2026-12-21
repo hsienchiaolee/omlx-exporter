@@ -182,6 +182,8 @@ place([
                legend="Range"),
     ], unit="percentunit", decimals=1,
         desc="cached / prompt tokens; 0% when the range has no traffic. " + ALLTIME_DESC),
+], 5, 6)
+place([
     stat_pair("Prompt Processing (excl. cached)", [
         target("avg(omlx_avg_prefill_tps)"),
     ], unit="short", decimals=1,
@@ -191,7 +193,7 @@ place([
         target("avg(omlx_avg_generation_tps)"),
     ], unit="short", decimals=1,
         desc="Mean generation tokens/s since oMLX server start."),
-], 5, 8)
+], 5, 12)
 
 # ================================================================ 3. Throughput
 row("Throughput")

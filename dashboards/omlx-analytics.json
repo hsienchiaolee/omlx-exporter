@@ -1,0 +1,1041 @@
+{
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": {
+          "type": "grafana",
+          "uid": "-- Grafana --"
+        },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+      }
+    ]
+  },
+  "description": "oMLX analytics: API-cost comparison and Serving Stats, each in All-Time (since oMLX server start) and Range (the selected time range) variants, plus throughput trends and live state. Prices are dashboard variables.",
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "id": null,
+  "links": [],
+  "panels": [
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "id": 11,
+      "panels": [],
+      "title": "Estimated API cost (prices: dashboard variables)",
+      "type": "row"
+    },
+    {
+      "description": "What this usage would have cost via API. Prices ($/M tokens) are dashboard variables; cached prompt tokens priced at cache-read. Cache-write premiums (e.g. Anthropic +25%) are not modelled. Running oMLX locally: $0. All-Time = cumulative since oMLX server start (resets on oMLX restart, cf. omlx_uptime_seconds). Range = the selected time range.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD",
+          "decimals": null,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "id": 12,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "((sum(omlx_tokens_total{kind=\"prompt\"}) or vector(0)) - (sum(omlx_tokens_total{kind=\"cached\"}) or vector(0))) * ($cost_anthropic_input / 1000000)\n + (sum(omlx_tokens_total{kind=\"cached\"}) or vector(0)) * ($cost_anthropic_cached / 1000000)\n + (sum(omlx_tokens_total{kind=\"completion\"}) or vector(0)) * ($cost_anthropic_output / 1000000)",
+          "hide": false,
+          "refId": "A",
+          "legendFormat": "All-Time"
+        },
+        {
+          "editorMode": "code",
+          "expr": "((sum(increase(omlx_tokens_total{kind=\"prompt\"}[$__range])) or vector(0)) - (sum(increase(omlx_tokens_total{kind=\"cached\"}[$__range])) or vector(0))) * ($cost_anthropic_input / 1000000)\n + (sum(increase(omlx_tokens_total{kind=\"cached\"}[$__range])) or vector(0)) * ($cost_anthropic_cached / 1000000)\n + (sum(increase(omlx_tokens_total{kind=\"completion\"}[$__range])) or vector(0)) * ($cost_anthropic_output / 1000000)",
+          "hide": false,
+          "refId": "B",
+          "legendFormat": "Range"
+        }
+      ],
+      "title": "Anthropic",
+      "type": "stat",
+      "gridPos": {
+        "h": 5,
+        "w": 8,
+        "x": 0,
+        "y": 1
+      }
+    },
+    {
+      "description": "What this usage would have cost via API. Prices ($/M tokens) are dashboard variables; cached prompt tokens priced at cache-read. Cache-write premiums (e.g. Anthropic +25%) are not modelled. Running oMLX locally: $0. All-Time = cumulative since oMLX server start (resets on oMLX restart, cf. omlx_uptime_seconds). Range = the selected time range.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD",
+          "decimals": null,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "id": 13,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "((sum(omlx_tokens_total{kind=\"prompt\"}) or vector(0)) - (sum(omlx_tokens_total{kind=\"cached\"}) or vector(0))) * ($cost_openai_input / 1000000)\n + (sum(omlx_tokens_total{kind=\"cached\"}) or vector(0)) * ($cost_openai_cached / 1000000)\n + (sum(omlx_tokens_total{kind=\"completion\"}) or vector(0)) * ($cost_openai_output / 1000000)",
+          "hide": false,
+          "refId": "A",
+          "legendFormat": "All-Time"
+        },
+        {
+          "editorMode": "code",
+          "expr": "((sum(increase(omlx_tokens_total{kind=\"prompt\"}[$__range])) or vector(0)) - (sum(increase(omlx_tokens_total{kind=\"cached\"}[$__range])) or vector(0))) * ($cost_openai_input / 1000000)\n + (sum(increase(omlx_tokens_total{kind=\"cached\"}[$__range])) or vector(0)) * ($cost_openai_cached / 1000000)\n + (sum(increase(omlx_tokens_total{kind=\"completion\"}[$__range])) or vector(0)) * ($cost_openai_output / 1000000)",
+          "hide": false,
+          "refId": "B",
+          "legendFormat": "Range"
+        }
+      ],
+      "title": "OpenAI",
+      "type": "stat",
+      "gridPos": {
+        "h": 5,
+        "w": 8,
+        "x": 8,
+        "y": 1
+      }
+    },
+    {
+      "description": "What this usage would have cost via API. Prices ($/M tokens) are dashboard variables; cached prompt tokens priced at cache-read. Cache-write premiums (e.g. Anthropic +25%) are not modelled. Running oMLX locally: $0. All-Time = cumulative since oMLX server start (resets on oMLX restart, cf. omlx_uptime_seconds). Range = the selected time range.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD",
+          "decimals": null,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "id": 14,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "((sum(omlx_tokens_total{kind=\"prompt\"}) or vector(0)) - (sum(omlx_tokens_total{kind=\"cached\"}) or vector(0))) * ($cost_openrouter_input / 1000000)\n + (sum(omlx_tokens_total{kind=\"cached\"}) or vector(0)) * ($cost_openrouter_cached / 1000000)\n + (sum(omlx_tokens_total{kind=\"completion\"}) or vector(0)) * ($cost_openrouter_output / 1000000)",
+          "hide": false,
+          "refId": "A",
+          "legendFormat": "All-Time"
+        },
+        {
+          "editorMode": "code",
+          "expr": "((sum(increase(omlx_tokens_total{kind=\"prompt\"}[$__range])) or vector(0)) - (sum(increase(omlx_tokens_total{kind=\"cached\"}[$__range])) or vector(0))) * ($cost_openrouter_input / 1000000)\n + (sum(increase(omlx_tokens_total{kind=\"cached\"}[$__range])) or vector(0)) * ($cost_openrouter_cached / 1000000)\n + (sum(increase(omlx_tokens_total{kind=\"completion\"}[$__range])) or vector(0)) * ($cost_openrouter_output / 1000000)",
+          "hide": false,
+          "refId": "B",
+          "legendFormat": "Range"
+        }
+      ],
+      "title": "OpenRouter",
+      "type": "stat",
+      "gridPos": {
+        "h": 5,
+        "w": 8,
+        "x": 16,
+        "y": 1
+      }
+    },
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 6
+      },
+      "id": 15,
+      "panels": [],
+      "title": "Serving Stats",
+      "type": "row"
+    },
+    {
+      "description": "All-Time = cumulative since oMLX server start (resets on oMLX restart, cf. omlx_uptime_seconds). Range = the selected time range.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": null,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "id": 16,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "sum(omlx_requests_total)",
+          "hide": false,
+          "refId": "A",
+          "legendFormat": "All-Time"
+        },
+        {
+          "editorMode": "code",
+          "expr": "sum(increase(omlx_requests_total[$__range]))",
+          "hide": false,
+          "refId": "B",
+          "legendFormat": "Range"
+        }
+      ],
+      "title": "Requests",
+      "type": "stat",
+      "gridPos": {
+        "h": 5,
+        "w": 4,
+        "x": 0,
+        "y": 7
+      }
+    },
+    {
+      "description": "Prompt tokens (includes cached). All-Time = cumulative since oMLX server start (resets on oMLX restart, cf. omlx_uptime_seconds). Range = the selected time range.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": null,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "id": 17,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "sum(omlx_tokens_total{kind=\"prompt\"})",
+          "hide": false,
+          "refId": "A",
+          "legendFormat": "All-Time"
+        },
+        {
+          "editorMode": "code",
+          "expr": "sum(increase(omlx_tokens_total{kind=\"prompt\"}[$__range]))",
+          "hide": false,
+          "refId": "B",
+          "legendFormat": "Range"
+        }
+      ],
+      "title": "Total Prefill Tokens",
+      "type": "stat",
+      "gridPos": {
+        "h": 5,
+        "w": 4,
+        "x": 4,
+        "y": 7
+      }
+    },
+    {
+      "description": "Prompt tokens served from cache. All-Time = cumulative since oMLX server start (resets on oMLX restart, cf. omlx_uptime_seconds). Range = the selected time range.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": null,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "id": 18,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "sum(omlx_tokens_total{kind=\"cached\"})",
+          "hide": false,
+          "refId": "A",
+          "legendFormat": "All-Time"
+        },
+        {
+          "editorMode": "code",
+          "expr": "sum(increase(omlx_tokens_total{kind=\"cached\"}[$__range]))",
+          "hide": false,
+          "refId": "B",
+          "legendFormat": "Range"
+        }
+      ],
+      "title": "Cached Tokens",
+      "type": "stat",
+      "gridPos": {
+        "h": 5,
+        "w": 4,
+        "x": 8,
+        "y": 7
+      }
+    },
+    {
+      "description": "cached / prompt tokens; 0% when the range has no traffic. All-Time = cumulative since oMLX server start (resets on oMLX restart, cf. omlx_uptime_seconds). Range = the selected time range.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "decimals": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "id": 19,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "avg(omlx_cache_efficiency) / 100",
+          "hide": false,
+          "refId": "A",
+          "legendFormat": "All-Time"
+        },
+        {
+          "editorMode": "code",
+          "expr": "(sum(increase(omlx_tokens_total{kind=\"cached\"}[$__range])) or vector(0)) / clamp_min((sum(increase(omlx_tokens_total{kind=\"prompt\"}[$__range])) or vector(0)), 1)",
+          "hide": false,
+          "refId": "B",
+          "legendFormat": "Range"
+        }
+      ],
+      "title": "Cache Efficiency",
+      "type": "stat",
+      "gridPos": {
+        "h": 5,
+        "w": 4,
+        "x": 12,
+        "y": 7
+      }
+    },
+    {
+      "description": "Mean prefill tokens/s since oMLX server start (title mirrors oMLX's own dashboard; oMLX reports lifetime means only).",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "id": 20,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "avg(omlx_avg_prefill_tps)",
+          "hide": false,
+          "refId": "A"
+        }
+      ],
+      "title": "Prompt Processing (excl. cached)",
+      "type": "stat",
+      "gridPos": {
+        "h": 5,
+        "w": 4,
+        "x": 16,
+        "y": 7
+      }
+    },
+    {
+      "description": "Mean generation tokens/s since oMLX server start.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "id": 21,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "avg(omlx_avg_generation_tps)",
+          "hide": false,
+          "refId": "A"
+        }
+      ],
+      "title": "Token Generation",
+      "type": "stat",
+      "gridPos": {
+        "h": 5,
+        "w": 4,
+        "x": 20,
+        "y": 7
+      }
+    },
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 12
+      },
+      "id": 22,
+      "panels": [],
+      "title": "Throughput",
+      "type": "row"
+    },
+    {
+      "description": "Resets on oMLX restart; rate() handles the reset.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "auto",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "id": 24,
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "sum(rate(omlx_requests_total[$__rate_interval]))",
+          "hide": false,
+          "refId": "A",
+          "legendFormat": "requests/s"
+        }
+      ],
+      "title": "Requests / second",
+      "type": "timeseries",
+      "transformations": [],
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 13
+      }
+    },
+    {
+      "description": "prompt includes cached; toggle the cached series in the legend.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "cps",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "auto",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "id": 25,
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "sum by (kind) (rate(omlx_tokens_total{kind!=\"cached\"}[$__rate_interval]))",
+          "hide": false,
+          "refId": "A",
+          "legendFormat": "{{kind}}"
+        },
+        {
+          "editorMode": "code",
+          "expr": "sum by (kind) (rate(omlx_tokens_total{kind=\"cached\"}[$__rate_interval]))",
+          "hide": true,
+          "refId": "B",
+          "legendFormat": "cached (subset of prompt)"
+        }
+      ],
+      "title": "Tokens / second",
+      "type": "timeseries",
+      "transformations": [],
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 13
+      }
+    },
+    {
+      "description": "Prompt + completion tokens per 24h window (rolling, anchored to now \u2014 not calendar days). Counters reset on oMLX restart; increase() handles it. Set the time range to the last 7 days or more.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 70,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "id": 23,
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "sum(increase(omlx_tokens_total{kind=\"prompt\"}[1d]))",
+          "hide": false,
+          "refId": "A",
+          "legendFormat": "prompt"
+        },
+        {
+          "editorMode": "code",
+          "expr": "sum(increase(omlx_tokens_total{kind=\"completion\"}[1d]))",
+          "hide": false,
+          "refId": "B",
+          "legendFormat": "completion"
+        }
+      ],
+      "title": "Token Usage by Day",
+      "type": "timeseries",
+      "transformations": [],
+      "interval": "1d",
+      "maxDataPoints": 31,
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 13
+      }
+    },
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 21
+      },
+      "id": 26,
+      "panels": [],
+      "title": "Live state",
+      "type": "row"
+    },
+    {
+      "description": "",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "auto",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "id": 27,
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "omlx_active_requests",
+          "hide": false,
+          "refId": "A",
+          "legendFormat": "active"
+        },
+        {
+          "editorMode": "code",
+          "expr": "omlx_waiting_requests",
+          "hide": false,
+          "refId": "B",
+          "legendFormat": "waiting"
+        }
+      ],
+      "title": "Requests in flight / queued",
+      "type": "timeseries",
+      "transformations": [],
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 0,
+        "y": 22
+      }
+    },
+    {
+      "description": "Resident model footprints; series absent = model unloaded.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "auto",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "id": 28,
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "omlx_model_memory_bytes{kind=\"actual\"}",
+          "hide": false,
+          "refId": "A",
+          "legendFormat": "{{model}}"
+        }
+      ],
+      "title": "Model memory (loaded models)",
+      "type": "timeseries",
+      "transformations": [],
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 8,
+        "y": 22
+      }
+    },
+    {
+      "description": "",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "auto",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "id": 29,
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "editorMode": "code",
+          "expr": "omlx_model_memory_pool_bytes{kind=\"used\"}",
+          "hide": false,
+          "refId": "A",
+          "legendFormat": "pool used"
+        },
+        {
+          "editorMode": "code",
+          "expr": "omlx_model_memory_pool_bytes{kind=\"max\"}",
+          "hide": false,
+          "refId": "B",
+          "legendFormat": "pool max"
+        },
+        {
+          "editorMode": "code",
+          "expr": "omlx_memory_pressure_bytes{level=\"current\"}",
+          "hide": false,
+          "refId": "C",
+          "legendFormat": "pressure current"
+        },
+        {
+          "editorMode": "code",
+          "expr": "omlx_memory_pressure_bytes{level=\"soft\"}",
+          "hide": false,
+          "refId": "D",
+          "legendFormat": "pressure soft"
+        },
+        {
+          "editorMode": "code",
+          "expr": "omlx_memory_pressure_bytes{level=\"hard\"}",
+          "hide": false,
+          "refId": "E",
+          "legendFormat": "pressure hard"
+        }
+      ],
+      "title": "Memory pool & pressure",
+      "type": "timeseries",
+      "transformations": [],
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 16,
+        "y": 22
+      }
+    }
+  ],
+  "refresh": "1m",
+  "schemaVersion": 39,
+  "tags": [
+    "omlx",
+    "mlx",
+    "llm",
+    "cost"
+  ],
+  "templating": {
+    "list": [
+      {
+        "name": "cost_anthropic_input",
+        "type": "textbox",
+        "label": "Anthropic $/M input",
+        "query": "3",
+        "current": {
+          "text": "3",
+          "value": "3"
+        },
+        "description": "USD per million input tokens for Anthropic. Defaults = Claude Sonnet-class: $3/$0.30/$15 per M tokens. Opus: 15/1.50/75. Haiku: 0.80/0.08/4."
+      },
+      {
+        "name": "cost_anthropic_cached",
+        "type": "textbox",
+        "label": "Anthropic $/M cache-read",
+        "query": "0.30",
+        "current": {
+          "text": "0.30",
+          "value": "0.30"
+        },
+        "description": "USD per million cache-read tokens for Anthropic. Defaults = Claude Sonnet-class: $3/$0.30/$15 per M tokens. Opus: 15/1.50/75. Haiku: 0.80/0.08/4."
+      },
+      {
+        "name": "cost_anthropic_output",
+        "type": "textbox",
+        "label": "Anthropic $/M output",
+        "query": "15",
+        "current": {
+          "text": "15",
+          "value": "15"
+        },
+        "description": "USD per million output tokens for Anthropic. Defaults = Claude Sonnet-class: $3/$0.30/$15 per M tokens. Opus: 15/1.50/75. Haiku: 0.80/0.08/4."
+      },
+      {
+        "name": "cost_openai_input",
+        "type": "textbox",
+        "label": "OpenAI $/M input",
+        "query": "1.25",
+        "current": {
+          "text": "1.25",
+          "value": "1.25"
+        },
+        "description": "USD per million input tokens for OpenAI. Defaults = GPT-5-class: $1.25/$0.125/$10 per M tokens. GPT-4.1: 2/0.50/8."
+      },
+      {
+        "name": "cost_openai_cached",
+        "type": "textbox",
+        "label": "OpenAI $/M cache-read",
+        "query": "0.125",
+        "current": {
+          "text": "0.125",
+          "value": "0.125"
+        },
+        "description": "USD per million cache-read tokens for OpenAI. Defaults = GPT-5-class: $1.25/$0.125/$10 per M tokens. GPT-4.1: 2/0.50/8."
+      },
+      {
+        "name": "cost_openai_output",
+        "type": "textbox",
+        "label": "OpenAI $/M output",
+        "query": "10",
+        "current": {
+          "text": "10",
+          "value": "10"
+        },
+        "description": "USD per million output tokens for OpenAI. Defaults = GPT-5-class: $1.25/$0.125/$10 per M tokens. GPT-4.1: 2/0.50/8."
+      },
+      {
+        "name": "cost_openrouter_input",
+        "type": "textbox",
+        "label": "OpenRouter $/M input",
+        "query": "3",
+        "current": {
+          "text": "3",
+          "value": "3"
+        },
+        "description": "USD per million input tokens for OpenRouter. Defaults = Anthropic passthrough: $3/$0.30/$15. OpenRouter prices vary by provider route; set the route you actually compare against."
+      },
+      {
+        "name": "cost_openrouter_cached",
+        "type": "textbox",
+        "label": "OpenRouter $/M cache-read",
+        "query": "0.30",
+        "current": {
+          "text": "0.30",
+          "value": "0.30"
+        },
+        "description": "USD per million cache-read tokens for OpenRouter. Defaults = Anthropic passthrough: $3/$0.30/$15. OpenRouter prices vary by provider route; set the route you actually compare against."
+      },
+      {
+        "name": "cost_openrouter_output",
+        "type": "textbox",
+        "label": "OpenRouter $/M output",
+        "query": "15",
+        "current": {
+          "text": "15",
+          "value": "15"
+        },
+        "description": "USD per million output tokens for OpenRouter. Defaults = Anthropic passthrough: $3/$0.30/$15. OpenRouter prices vary by provider route; set the route you actually compare against."
+      }
+    ]
+  },
+  "time": {
+    "from": "now-7d",
+    "to": "now"
+  },
+  "timepicker": {},
+  "timezone": "",
+  "title": "oMLX Analytics & API Cost Comparison",
+  "uid": "omlx-analytics",
+  "version": 1,
+  "weekStart": ""
+}

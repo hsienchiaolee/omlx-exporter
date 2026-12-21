@@ -553,7 +553,19 @@ func TestServeMethodAndPaths(t *testing.T) {
 
 func TestFetchBodyCap(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Write([]byte(strings.Repeat("x", maxBodyBytes+1)))
+		// Chunked + flushed: the cap byte must ARRIVE, not just be written.
+		// A single unflushed 16MiB+1 Write can break mid-stream under
+		// -race load, making the client see "unexpected EOF" first.
+		chunk := []byte(strings.Repeat("x", 64<<10))
+		flusher := w.(http.Flusher)
+		for sent := 0; sent < maxBodyBytes+1; {
+			n := min(len(chunk), maxBodyBytes+1-sent)
+			if _, err := w.Write(chunk[:n]); err != nil {
+				return
+			}
+			sent += n
+			flusher.Flush()
+		}
 	}))
 	defer srv.Close()
 	res := fetch(context.Background(), (&config{timeout: 10 * time.Second}).httpClient(), "k", "big", srv.URL)

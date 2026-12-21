@@ -21,15 +21,15 @@ loopback, and exposes Prometheus text-format metrics on `:9101/metrics`.
 
 ## Configuration
 
-| Flag | Default | Meaning |
-| --- | --- | --- |
-| `--listen` | `0.0.0.0:9101` | address for `GET /metrics` |
-| `--omlx` | `http://127.0.0.1:8000` | oMLX base URL — **must be loopback** |
-| `--window` | `90d` | usage range polled (`24h`, `7d`, `90d`); grammar `digits` + `m/h/d/w`; `today` is reserved (the `range=today` scrape owns that label); becomes the `window` label |
-| `--timeout` | `10s` | per-scrape upstream fetch timeout |
-| `--keychain-service` | `omlx-exporter` | macOS Keychain service name to read the main API key from |
-| `--dump` | — | print raw pretty JSON for `usage\|today\|stats\|activity\|server-info\|device-info` and exit |
-| `--version` | — | print version and exit: bare tag (`0.3.1`) for tagged builds, `0.3.1-3-gabc1234` between tags, `dev-<sha>` from plain `go build` |
+| Flag                 | Default                 | Meaning                                                                                                                                                           |
+|----------------------|-------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `--listen`           | `0.0.0.0:9101`          | address for `GET /metrics`                                                                                                                                        |
+| `--omlx`             | `http://127.0.0.1:8000` | oMLX base URL — **must be loopback**                                                                                                                              |
+| `--window`           | `90d`                   | usage range polled (`24h`, `7d`, `90d`); grammar `digits` + `m/h/d/w`; `today` is reserved (the `range=today` scrape owns that label); becomes the `window` label |
+| `--timeout`          | `10s`                   | per-scrape upstream fetch timeout                                                                                                                                 |
+| `--keychain-service` | `omlx-exporter`         | macOS Keychain service name to read the main API key from                                                                                                         |
+| `--dump`             | —                       | print raw pretty JSON for `usage\|today\|stats\|activity\|server-info\|device-info` and exit                                                                      |
+| `--version`          | —                       | print version and exit: bare tag (`0.3.1`) for tagged builds, `0.3.1-3-gabc1234` between tags, `dev-<sha>` from plain `go build`                                  |
 
 Non-secret settings can live in `~/.config/omlx-exporter/config.json`
 (`$XDG_CONFIG_HOME` respected) instead of flags — `keychainService`, `omlx`,
@@ -76,39 +76,39 @@ full names sharing the shown prefix/suffix (e.g.
 `omlx_kv_cache_{hits,misses}_total` = `omlx_kv_cache_hits_total` and
 `omlx_kv_cache_misses_total`).
 
-| Metric | Labels | Notes |
-| --- | --- | --- |
-| `omlx_collector_build_info` | `build` | always 1; build = git short SHA at deploy time |
-| `omlx_target_up` | `target` = `usage-window` \| `usage-today` \| `stats-alltime` \| `activity` | 1 only on HTTP 200 **and** parseable JSON |
-| `omlx_usage_history_enabled` | — | from the usage response's `enabled` |
-| `omlx_usage_window_tokens` | `model`, `kind` = `prompt`\|`completion`\|`cached`, `window` | `prompt_tokens` **includes** `cached_tokens` (cached is a subset, not additive) |
-| `omlx_usage_window_requests` | `model`, `window` | |
-| `omlx_usage_window_timed_requests` | `model`, `window` | requests with timing data |
-| `omlx_usage_window_seconds` | `model`, `kind` = `prefill`\|`generation`\|`request`, `window` | omitted for null speed fields |
-| `omlx_usage_window_cache_efficiency` | `model`, `window` | `cached/prompt`; omitted when null |
-| `omlx_usage_window_generation_tps` | `model`, `window` | `sum(output)/sum(generation seconds)`; omitted when null |
-| `omlx_usage_window_prefill_tps` | `model`, `window` | omitted when null |
-| `omlx_requests_total` | — | counter: requests served since oMLX server start |
-| `omlx_tokens_total` | `kind` = `prompt`\|`completion`\|`cached` | counter: `prompt` includes `cached`; served = prompt+completion |
-| `omlx_uptime_seconds` | — | seconds since oMLX server start; gauge, resets on restart |
-| `omlx_avg_prefill_tps`, `omlx_avg_generation_tps` | — | lifetime means; gauges |
-| `omlx_cache_efficiency` | — | lifetime percent (`100*cached/prompt`); gauge |
-| `omlx_api_key_set` | — | 1 when oMLX has an API key configured |
-| `omlx_server_info` | `host`, `port`, `engine_*_version` | info metric, always 1 |
-| `omlx_kv_cache_{hits,misses,evictions,saves,loads,errors}_total` | `model` | counters: KV-cache activity since server start |
-| `omlx_prefix_cache_{hits,misses}_total`, `omlx_prefix_tokens_saved_total` | `model` | counters; `tokens_saved` = prompt tokens not re-prefilled |
-| `omlx_kv_cache_indexed_blocks`, `omlx_kv_cache_hot_bytes`, `omlx_kv_cache_hot_entries` | `model` | KV-cache sizes; gauges |
-| `omlx_kv_cache_disk_bytes` | `model`, `kind` = `used`\|`max` | gauge |
-| `omlx_active_requests`, `omlx_waiting_requests` | — | queue depth across all models; gauges |
-| `omlx_model_loaded` | `model` | presence gauge: 1 per loaded model, no series when unloaded |
-| `omlx_model_pinned`, `omlx_model_loading` | `model` | 0/1 gauges |
-| `omlx_model_memory_bytes` | `model`, `kind` = `actual`\|`estimated` | gauge |
-| `omlx_model_requests` | `model`, `kind` = `active`\|`waiting` | gauge |
-| `omlx_model_idle_seconds`, `omlx_model_ttl_remaining_seconds` | `model` | gauges; omitted when null (no TTL) |
-| `omlx_model_memory_pool_bytes` | `kind` = `used`\|`max` | oMLX model-memory pool; gauge |
-| `omlx_memory_pressure_bytes` | `level` = `current`\|`soft`\|`hard` | governor usage (`current`) and thresholds (`soft`/`hard`); gauge |
-| `omlx_memory_pressure_enabled` | — | 0/1 gauge |
-| `omlx_memory_pressure` | `level` | info metric: the active level has value 1 |
+| Metric                                                                                 | Labels                                                                      | Notes                                                                           |
+|----------------------------------------------------------------------------------------|-----------------------------------------------------------------------------|---------------------------------------------------------------------------------|
+| `omlx_collector_build_info`                                                            | `build`                                                                     | always 1; build = git short SHA at deploy time                                  |
+| `omlx_target_up`                                                                       | `target` = `usage-window` \| `usage-today` \| `stats-alltime` \| `activity` | 1 only on HTTP 200 **and** parseable JSON                                       |
+| `omlx_usage_history_enabled`                                                           | —                                                                           | from the usage response's `enabled`                                             |
+| `omlx_usage_window_tokens`                                                             | `model`, `kind` = `prompt`\|`completion`\|`cached`, `window`                | `prompt_tokens` **includes** `cached_tokens` (cached is a subset, not additive) |
+| `omlx_usage_window_requests`                                                           | `model`, `window`                                                           |                                                                                 |
+| `omlx_usage_window_timed_requests`                                                     | `model`, `window`                                                           | requests with timing data                                                       |
+| `omlx_usage_window_seconds`                                                            | `model`, `kind` = `prefill`\|`generation`\|`request`, `window`              | omitted for null speed fields                                                   |
+| `omlx_usage_window_cache_efficiency`                                                   | `model`, `window`                                                           | `cached/prompt`; omitted when null                                              |
+| `omlx_usage_window_generation_tps`                                                     | `model`, `window`                                                           | `sum(output)/sum(generation seconds)`; omitted when null                        |
+| `omlx_usage_window_prefill_tps`                                                        | `model`, `window`                                                           | omitted when null                                                               |
+| `omlx_requests_total`                                                                  | —                                                                           | counter: requests served since oMLX server start                                |
+| `omlx_tokens_total`                                                                    | `kind` = `prompt`\|`completion`\|`cached`                                   | counter: `prompt` includes `cached`; served = prompt+completion                 |
+| `omlx_uptime_seconds`                                                                  | —                                                                           | seconds since oMLX server start; gauge, resets on restart                       |
+| `omlx_avg_prefill_tps`, `omlx_avg_generation_tps`                                      | —                                                                           | lifetime means; gauges                                                          |
+| `omlx_cache_efficiency`                                                                | —                                                                           | lifetime percent (`100*cached/prompt`); gauge                                   |
+| `omlx_api_key_set`                                                                     | —                                                                           | 1 when oMLX has an API key configured                                           |
+| `omlx_server_info`                                                                     | `host`, `port`, `engine_*_version`                                          | info metric, always 1                                                           |
+| `omlx_kv_cache_{hits,misses,evictions,saves,loads,errors}_total`                       | `model`                                                                     | counters: KV-cache activity since server start                                  |
+| `omlx_prefix_cache_{hits,misses}_total`, `omlx_prefix_tokens_saved_total`              | `model`                                                                     | counters; `tokens_saved` = prompt tokens not re-prefilled                       |
+| `omlx_kv_cache_indexed_blocks`, `omlx_kv_cache_hot_bytes`, `omlx_kv_cache_hot_entries` | `model`                                                                     | KV-cache sizes; gauges                                                          |
+| `omlx_kv_cache_disk_bytes`                                                             | `model`, `kind` = `used`\|`max`                                             | gauge                                                                           |
+| `omlx_active_requests`, `omlx_waiting_requests`                                        | —                                                                           | queue depth across all models; gauges                                           |
+| `omlx_model_loaded`                                                                    | `model`                                                                     | presence gauge: 1 per loaded model, no series when unloaded                     |
+| `omlx_model_pinned`, `omlx_model_loading`                                              | `model`                                                                     | 0/1 gauges                                                                      |
+| `omlx_model_memory_bytes`                                                              | `model`, `kind` = `actual`\|`estimated`                                     | gauge                                                                           |
+| `omlx_model_requests`                                                                  | `model`, `kind` = `active`\|`waiting`                                       | gauge                                                                           |
+| `omlx_model_idle_seconds`, `omlx_model_ttl_remaining_seconds`                          | `model`                                                                     | gauges; omitted when null (no TTL)                                              |
+| `omlx_model_memory_pool_bytes`                                                         | `kind` = `used`\|`max`                                                      | oMLX model-memory pool; gauge                                                   |
+| `omlx_memory_pressure_bytes`                                                           | `level` = `current`\|`soft`\|`hard`                                         | governor usage (`current`) and thresholds (`soft`/`hard`); gauge                |
+| `omlx_memory_pressure_enabled`                                                         | —                                                                           | 0/1 gauge                                                                       |
+| `omlx_memory_pressure`                                                                 | `level`                                                                     | info metric: the active level has value 1                                       |
 
 Null (or absent) upstream speed fields mean **the series is omitted**, not zero.
 
@@ -256,6 +256,22 @@ scrape_configs:
     static_configs:
       - targets: ["mac-host.local:9101"]   # the exporter host's LAN/VPN address
 ```
+
+## Grafana dashboard
+
+`dashboards/omlx-analytics.json` — analytics mirroring oMLX's own dashboard, with
+an "Estimated API cost" row answering "what would this usage have cost on
+Anthropic / OpenAI / OpenRouter". Every headline tile shows **All-Time** (the
+exporter counters: cumulative since oMLX server start, reset on restart) and
+**Range** (`increase()` over the Grafana time picker). Provider prices are
+editable dashboard variables in USD per million tokens (input / cache-read /
+output; cache-write premiums are not modelled).
+
+Import via Dashboards → Import → upload the JSON; panels resolve the default
+Prometheus datasource, so the datasource scraping this exporter must be the
+default one. Set the time range to ≥ 7 days for the daily token-usage bars.
+Regenerate after editing `dashboards/build_dashboard.py`
+(`python3 dashboards/build_dashboard.py`, stdlib only).
 
 ## License
 

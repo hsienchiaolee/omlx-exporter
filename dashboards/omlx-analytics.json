@@ -15,7 +15,7 @@
       }
     ]
   },
-  "description": "oMLX analytics: API-cost comparison and Serving Stats, counter tiles in All-Time (cumulative totals) and Range (the selected time range) variants, plus throughput trends and live state. Prices are dashboard variables.",
+  "description": "oMLX analytics: API-cost comparison priced by the exporter's opt-in OpenRouter poll and Serving Stats, counter tiles in All-Time (cumulative totals) and Range (the selected time range) variants, plus throughput trends and live state.",
   "editable": true,
   "fiscalYearStartMonth": 0,
   "graphTooltip": 1,
@@ -32,7 +32,7 @@
       },
       "id": 11,
       "panels": [],
-      "title": "Estimated API cost (prices: dashboard variables)",
+      "title": "Estimated API cost (exporter pricing: --prices openrouter)",
       "type": "row"
     },
     {
@@ -40,38 +40,31 @@
         "type": "prometheus",
         "uid": "${DATA_SOURCE}"
       },
-      "description": "What this usage would have cost via API. Prices ($/M tokens) are dashboard variables; cached prompt tokens priced at cache-read. Cache-write premiums (e.g. Anthropic +25%) are not modelled. Running oMLX locally: $0. All-Time = cumulative totals persisted by oMLX (~/.omlx/stats.json; cleared via oMLX's own clear controls). Range = the selected time range.",
+      "description": "What this workload would have cost at provider list prices: each row applies one reference model's prices to the whole workload (usage counters carry no model label). Formula: (prompt \u2212 cached)\u00d7cache-write + cached\u00d7cache-read + completion\u00d7output, per million tokens; a missing cache-write/read premium falls back to the input price, and a model with no output (or input) price is omitted. Prices come from the exporter's opt-in `--prices openrouter` poll (daily refresh); rows are empty while it is disabled. Not modelled: long-context price tiers, cache-TTL re-writes, non-token fees. Running oMLX locally: $0. All-Time = cumulative totals persisted by oMLX (~/.omlx/stats.json; cleared via oMLX's own clear controls). Range = the selected time range.",
       "fieldConfig": {
         "defaults": {
-          "unit": "currencyUSD",
-          "decimals": null,
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              }
-            ]
-          }
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "filterable": false,
+            "inspect": false
+          },
+          "decimals": 2,
+          "unit": "currencyUSD"
         },
         "overrides": []
       },
       "id": 12,
       "options": {
-        "colorMode": "value",
-        "graphMode": "none",
-        "justifyMode": "center",
-        "orientation": "auto",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "textMode": "auto",
-        "wideLayout": true
+        "showHeader": true,
+        "sortBy": [
+          {
+            "displayName": "All-Time",
+            "desc": true
+          }
+        ]
       },
       "targets": [
         {
@@ -80,10 +73,13 @@
             "uid": "${DATA_SOURCE}"
           },
           "editorMode": "code",
-          "expr": "((sum(omlx_tokens_total{kind=\"prompt\"}) or vector(0)) - (sum(omlx_tokens_total{kind=\"cached\"}) or vector(0))) * ($cost_anthropic_input / 1000000)\n + (sum(omlx_tokens_total{kind=\"cached\"}) or vector(0)) * ($cost_anthropic_cached / 1000000)\n + (sum(omlx_tokens_total{kind=\"completion\"}) or vector(0)) * ($cost_anthropic_output / 1000000)",
+          "expr": "(((sum by (model) (omlx_price_usd_per_million_tokens{direction=\"cache_write\"}) or sum by (model) (omlx_price_usd_per_million_tokens{direction=\"input\"})) * on() group_left() ((sum(increase(omlx_tokens_total{kind=\"prompt\"}[$__range])) or vector(0)) - (sum(increase(omlx_tokens_total{kind=\"cached\"}[$__range])) or vector(0)))\n + (sum by (model) (omlx_price_usd_per_million_tokens{direction=\"cache_read\"}) or sum by (model) (omlx_price_usd_per_million_tokens{direction=\"input\"})) * on() group_left() (sum(increase(omlx_tokens_total{kind=\"cached\"}[$__range])) or vector(0))\n + sum by (model) (omlx_price_usd_per_million_tokens{direction=\"output\"}) * on() group_left() (sum(increase(omlx_tokens_total{kind=\"completion\"}[$__range])) or vector(0))) / 1e6)",
           "hide": false,
           "refId": "A",
-          "legendFormat": "All-Time"
+          "legendFormat": "{{model}}",
+          "instant": true,
+          "range": false,
+          "format": "table"
         },
         {
           "datasource": {
@@ -91,160 +87,53 @@
             "uid": "${DATA_SOURCE}"
           },
           "editorMode": "code",
-          "expr": "((sum(increase(omlx_tokens_total{kind=\"prompt\"}[$__range])) or vector(0)) - (sum(increase(omlx_tokens_total{kind=\"cached\"}[$__range])) or vector(0))) * ($cost_anthropic_input / 1000000)\n + (sum(increase(omlx_tokens_total{kind=\"cached\"}[$__range])) or vector(0)) * ($cost_anthropic_cached / 1000000)\n + (sum(increase(omlx_tokens_total{kind=\"completion\"}[$__range])) or vector(0)) * ($cost_anthropic_output / 1000000)",
+          "expr": "(((sum by (model) (omlx_price_usd_per_million_tokens{direction=\"cache_write\"}) or sum by (model) (omlx_price_usd_per_million_tokens{direction=\"input\"})) * on() group_left() ((sum(omlx_tokens_total{kind=\"prompt\"}) or vector(0)) - (sum(omlx_tokens_total{kind=\"cached\"}) or vector(0)))\n + (sum by (model) (omlx_price_usd_per_million_tokens{direction=\"cache_read\"}) or sum by (model) (omlx_price_usd_per_million_tokens{direction=\"input\"})) * on() group_left() (sum(omlx_tokens_total{kind=\"cached\"}) or vector(0))\n + sum by (model) (omlx_price_usd_per_million_tokens{direction=\"output\"}) * on() group_left() (sum(omlx_tokens_total{kind=\"completion\"}) or vector(0))) / 1e6)",
           "hide": false,
           "refId": "B",
-          "legendFormat": "Range"
+          "legendFormat": "{{model}}",
+          "instant": true,
+          "range": false,
+          "format": "table"
         }
       ],
-      "title": "Anthropic",
-      "type": "stat",
+      "title": "Estimated API cost",
+      "type": "table",
+      "transformations": [
+        {
+          "id": "seriesToRows",
+          "options": {
+            "includeTime": false,
+            "seriesToColumns": false
+          }
+        },
+        {
+          "id": "joinByField",
+          "options": {
+            "byField": "model",
+            "mode": "outer"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "Time #A": true,
+              "Time #B": true
+            },
+            "indexByName": {},
+            "renameByName": {
+              "model": "Model",
+              "Value #A": "Range",
+              "Value #B": "All-Time"
+            }
+          }
+        }
+      ],
       "gridPos": {
-        "h": 5,
-        "w": 8,
+        "h": 8,
+        "w": 24,
         "x": 0,
-        "y": 1
-      }
-    },
-    {
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${DATA_SOURCE}"
-      },
-      "description": "What this usage would have cost via API. Prices ($/M tokens) are dashboard variables; cached prompt tokens priced at cache-read. Cache-write premiums (e.g. Anthropic +25%) are not modelled. Running oMLX locally: $0. All-Time = cumulative totals persisted by oMLX (~/.omlx/stats.json; cleared via oMLX's own clear controls). Range = the selected time range.",
-      "fieldConfig": {
-        "defaults": {
-          "unit": "currencyUSD",
-          "decimals": null,
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
-      "id": 13,
-      "options": {
-        "colorMode": "value",
-        "graphMode": "none",
-        "justifyMode": "center",
-        "orientation": "auto",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "textMode": "auto",
-        "wideLayout": true
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${DATA_SOURCE}"
-          },
-          "editorMode": "code",
-          "expr": "((sum(omlx_tokens_total{kind=\"prompt\"}) or vector(0)) - (sum(omlx_tokens_total{kind=\"cached\"}) or vector(0))) * ($cost_openai_input / 1000000)\n + (sum(omlx_tokens_total{kind=\"cached\"}) or vector(0)) * ($cost_openai_cached / 1000000)\n + (sum(omlx_tokens_total{kind=\"completion\"}) or vector(0)) * ($cost_openai_output / 1000000)",
-          "hide": false,
-          "refId": "A",
-          "legendFormat": "All-Time"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${DATA_SOURCE}"
-          },
-          "editorMode": "code",
-          "expr": "((sum(increase(omlx_tokens_total{kind=\"prompt\"}[$__range])) or vector(0)) - (sum(increase(omlx_tokens_total{kind=\"cached\"}[$__range])) or vector(0))) * ($cost_openai_input / 1000000)\n + (sum(increase(omlx_tokens_total{kind=\"cached\"}[$__range])) or vector(0)) * ($cost_openai_cached / 1000000)\n + (sum(increase(omlx_tokens_total{kind=\"completion\"}[$__range])) or vector(0)) * ($cost_openai_output / 1000000)",
-          "hide": false,
-          "refId": "B",
-          "legendFormat": "Range"
-        }
-      ],
-      "title": "OpenAI",
-      "type": "stat",
-      "gridPos": {
-        "h": 5,
-        "w": 8,
-        "x": 8,
-        "y": 1
-      }
-    },
-    {
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${DATA_SOURCE}"
-      },
-      "description": "What this usage would have cost via API. Prices ($/M tokens) are dashboard variables; cached prompt tokens priced at cache-read. Cache-write premiums (e.g. Anthropic +25%) are not modelled. Running oMLX locally: $0. All-Time = cumulative totals persisted by oMLX (~/.omlx/stats.json; cleared via oMLX's own clear controls). Range = the selected time range.",
-      "fieldConfig": {
-        "defaults": {
-          "unit": "currencyUSD",
-          "decimals": null,
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
-      "id": 14,
-      "options": {
-        "colorMode": "value",
-        "graphMode": "none",
-        "justifyMode": "center",
-        "orientation": "auto",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "textMode": "auto",
-        "wideLayout": true
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${DATA_SOURCE}"
-          },
-          "editorMode": "code",
-          "expr": "((sum(omlx_tokens_total{kind=\"prompt\"}) or vector(0)) - (sum(omlx_tokens_total{kind=\"cached\"}) or vector(0))) * ($cost_openrouter_input / 1000000)\n + (sum(omlx_tokens_total{kind=\"cached\"}) or vector(0)) * ($cost_openrouter_cached / 1000000)\n + (sum(omlx_tokens_total{kind=\"completion\"}) or vector(0)) * ($cost_openrouter_output / 1000000)",
-          "hide": false,
-          "refId": "A",
-          "legendFormat": "All-Time"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${DATA_SOURCE}"
-          },
-          "editorMode": "code",
-          "expr": "((sum(increase(omlx_tokens_total{kind=\"prompt\"}[$__range])) or vector(0)) - (sum(increase(omlx_tokens_total{kind=\"cached\"}[$__range])) or vector(0))) * ($cost_openrouter_input / 1000000)\n + (sum(increase(omlx_tokens_total{kind=\"cached\"}[$__range])) or vector(0)) * ($cost_openrouter_cached / 1000000)\n + (sum(increase(omlx_tokens_total{kind=\"completion\"}[$__range])) or vector(0)) * ($cost_openrouter_output / 1000000)",
-          "hide": false,
-          "refId": "B",
-          "legendFormat": "Range"
-        }
-      ],
-      "title": "OpenRouter",
-      "type": "stat",
-      "gridPos": {
-        "h": 5,
-        "w": 8,
-        "x": 16,
         "y": 1
       }
     },
@@ -254,9 +143,9 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 6
+        "y": 9
       },
-      "id": 15,
+      "id": 13,
       "panels": [],
       "title": "Serving Stats",
       "type": "row"
@@ -283,7 +172,7 @@
         },
         "overrides": []
       },
-      "id": 16,
+      "id": 14,
       "options": {
         "colorMode": "value",
         "graphMode": "none",
@@ -329,7 +218,7 @@
         "h": 5,
         "w": 6,
         "x": 0,
-        "y": 7
+        "y": 10
       }
     },
     {
@@ -354,7 +243,7 @@
         },
         "overrides": []
       },
-      "id": 17,
+      "id": 15,
       "options": {
         "colorMode": "value",
         "graphMode": "none",
@@ -400,7 +289,7 @@
         "h": 5,
         "w": 6,
         "x": 6,
-        "y": 7
+        "y": 10
       }
     },
     {
@@ -425,7 +314,7 @@
         },
         "overrides": []
       },
-      "id": 18,
+      "id": 16,
       "options": {
         "colorMode": "value",
         "graphMode": "none",
@@ -471,7 +360,7 @@
         "h": 5,
         "w": 6,
         "x": 12,
-        "y": 7
+        "y": 10
       }
     },
     {
@@ -496,7 +385,7 @@
         },
         "overrides": []
       },
-      "id": 19,
+      "id": 17,
       "options": {
         "colorMode": "value",
         "graphMode": "none",
@@ -542,7 +431,7 @@
         "h": 5,
         "w": 6,
         "x": 18,
-        "y": 7
+        "y": 10
       }
     },
     {
@@ -567,7 +456,7 @@
         },
         "overrides": []
       },
-      "id": 20,
+      "id": 18,
       "options": {
         "colorMode": "value",
         "graphMode": "none",
@@ -601,7 +490,7 @@
         "h": 5,
         "w": 12,
         "x": 0,
-        "y": 12
+        "y": 15
       }
     },
     {
@@ -626,7 +515,7 @@
         },
         "overrides": []
       },
-      "id": 21,
+      "id": 19,
       "options": {
         "colorMode": "value",
         "graphMode": "none",
@@ -660,7 +549,7 @@
         "h": 5,
         "w": 12,
         "x": 12,
-        "y": 12
+        "y": 15
       }
     },
     {
@@ -669,9 +558,9 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 17
+        "y": 20
       },
-      "id": 22,
+      "id": 20,
       "panels": [],
       "title": "Throughput",
       "type": "row"
@@ -695,7 +584,7 @@
         },
         "overrides": []
       },
-      "id": 24,
+      "id": 22,
       "options": {
         "legend": {
           "displayMode": "table",
@@ -727,7 +616,7 @@
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 18
+        "y": 21
       }
     },
     {
@@ -749,7 +638,7 @@
         },
         "overrides": []
       },
-      "id": 25,
+      "id": 23,
       "options": {
         "legend": {
           "displayMode": "table",
@@ -792,7 +681,7 @@
         "h": 8,
         "w": 8,
         "x": 8,
-        "y": 18
+        "y": 21
       }
     },
     {
@@ -814,7 +703,7 @@
         },
         "overrides": []
       },
-      "id": 23,
+      "id": 21,
       "options": {
         "legend": {
           "displayMode": "table",
@@ -859,7 +748,7 @@
         "h": 8,
         "w": 8,
         "x": 16,
-        "y": 18
+        "y": 21
       }
     },
     {
@@ -868,9 +757,9 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 26
+        "y": 29
       },
-      "id": 26,
+      "id": 24,
       "panels": [],
       "title": "Live state",
       "type": "row"
@@ -894,7 +783,7 @@
         },
         "overrides": []
       },
-      "id": 27,
+      "id": 25,
       "options": {
         "legend": {
           "displayMode": "table",
@@ -937,7 +826,7 @@
         "h": 7,
         "w": 8,
         "x": 0,
-        "y": 27
+        "y": 30
       }
     },
     {
@@ -959,7 +848,7 @@
         },
         "overrides": []
       },
-      "id": 28,
+      "id": 26,
       "options": {
         "legend": {
           "displayMode": "table",
@@ -991,7 +880,7 @@
         "h": 7,
         "w": 8,
         "x": 8,
-        "y": 27
+        "y": 30
       }
     },
     {
@@ -1013,7 +902,7 @@
         },
         "overrides": []
       },
-      "id": 29,
+      "id": 27,
       "options": {
         "legend": {
           "displayMode": "table",
@@ -1089,7 +978,7 @@
         "h": 7,
         "w": 8,
         "x": 16,
-        "y": 27
+        "y": 30
       }
     }
   ],
@@ -1119,105 +1008,6 @@
         "options": [],
         "regex": "",
         "skipUrlSync": false
-      },
-      {
-        "name": "cost_anthropic_input",
-        "type": "textbox",
-        "label": "Anthropic $/M input",
-        "query": "3",
-        "current": {
-          "text": "3",
-          "value": "3"
-        },
-        "description": "USD per million input tokens for Anthropic. Defaults = Claude Sonnet-class: $3/$0.30/$15 per M tokens. Opus: 15/1.50/75. Haiku: 0.80/0.08/4."
-      },
-      {
-        "name": "cost_anthropic_cached",
-        "type": "textbox",
-        "label": "Anthropic $/M cache-read",
-        "query": "0.30",
-        "current": {
-          "text": "0.30",
-          "value": "0.30"
-        },
-        "description": "USD per million cache-read tokens for Anthropic. Defaults = Claude Sonnet-class: $3/$0.30/$15 per M tokens. Opus: 15/1.50/75. Haiku: 0.80/0.08/4."
-      },
-      {
-        "name": "cost_anthropic_output",
-        "type": "textbox",
-        "label": "Anthropic $/M output",
-        "query": "15",
-        "current": {
-          "text": "15",
-          "value": "15"
-        },
-        "description": "USD per million output tokens for Anthropic. Defaults = Claude Sonnet-class: $3/$0.30/$15 per M tokens. Opus: 15/1.50/75. Haiku: 0.80/0.08/4."
-      },
-      {
-        "name": "cost_openai_input",
-        "type": "textbox",
-        "label": "OpenAI $/M input",
-        "query": "1.25",
-        "current": {
-          "text": "1.25",
-          "value": "1.25"
-        },
-        "description": "USD per million input tokens for OpenAI. Defaults = GPT-5-class: $1.25/$0.125/$10 per M tokens. GPT-4.1: 2/0.50/8."
-      },
-      {
-        "name": "cost_openai_cached",
-        "type": "textbox",
-        "label": "OpenAI $/M cache-read",
-        "query": "0.125",
-        "current": {
-          "text": "0.125",
-          "value": "0.125"
-        },
-        "description": "USD per million cache-read tokens for OpenAI. Defaults = GPT-5-class: $1.25/$0.125/$10 per M tokens. GPT-4.1: 2/0.50/8."
-      },
-      {
-        "name": "cost_openai_output",
-        "type": "textbox",
-        "label": "OpenAI $/M output",
-        "query": "10",
-        "current": {
-          "text": "10",
-          "value": "10"
-        },
-        "description": "USD per million output tokens for OpenAI. Defaults = GPT-5-class: $1.25/$0.125/$10 per M tokens. GPT-4.1: 2/0.50/8."
-      },
-      {
-        "name": "cost_openrouter_input",
-        "type": "textbox",
-        "label": "OpenRouter $/M input",
-        "query": "3",
-        "current": {
-          "text": "3",
-          "value": "3"
-        },
-        "description": "USD per million input tokens for OpenRouter. Defaults = Anthropic passthrough: $3/$0.30/$15. OpenRouter prices vary by provider route; set the route you actually compare against."
-      },
-      {
-        "name": "cost_openrouter_cached",
-        "type": "textbox",
-        "label": "OpenRouter $/M cache-read",
-        "query": "0.30",
-        "current": {
-          "text": "0.30",
-          "value": "0.30"
-        },
-        "description": "USD per million cache-read tokens for OpenRouter. Defaults = Anthropic passthrough: $3/$0.30/$15. OpenRouter prices vary by provider route; set the route you actually compare against."
-      },
-      {
-        "name": "cost_openrouter_output",
-        "type": "textbox",
-        "label": "OpenRouter $/M output",
-        "query": "15",
-        "current": {
-          "text": "15",
-          "value": "15"
-        },
-        "description": "USD per million output tokens for OpenRouter. Defaults = Anthropic passthrough: $3/$0.30/$15. OpenRouter prices vary by provider route; set the route you actually compare against."
       }
     ]
   },

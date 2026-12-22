@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
 """Build omlx-analytics.json (Grafana dashboard), written next to this script.
 
-Cost + Serving Stats tiles each show All-Time (exporter counters from oMLX
-`stats?scope=alltime`: cumulative totals persisted by oMLX — see ALLTIME_DESC)
-vs Range (`increase(...[$__range])`, follows the Grafana time picker).
-API-cost comparison leads. Regenerate after editing: `python3 build_dashboard.py`.
+Cost leads: one table applying each reference model's provider list prices to
+the whole workload. Prices come from the exporter's opt-in `--prices
+openrouter` poll (omlx_price_usd_per_million_tokens), so the dashboard carries
+no price variables. Serving Stats tiles each show All-Time (exporter counters
+from oMLX `stats?scope=alltime`: cumulative totals persisted by oMLX — see
+ALLTIME_DESC) vs Range (`increase(...[$__range])`, follows the Grafana time
+picker). Regenerate after editing: `python3 build_dashboard.py`.
 
 Output path override: `python3 build_dashboard.py [path/to/dashboard.json]`.
 """
@@ -98,22 +101,21 @@ def ts(title, tgt, unit="", desc="", tr=None):
 
 
 # ---------------------------------------------------------------- pricing / cost math
-PROVIDERS = {
-    "anthropic": ("Anthropic", "3", "0.30", "15"),
-    "openai": ("OpenAI", "1.25", "0.125", "10"),
-    "openrouter": ("OpenRouter", "3", "0.30", "15"),
-}
-PRICING_NOTES = {
-    "anthropic": "Defaults = Claude Sonnet-class: $3/$0.30/$15 per M tokens. "
-                 "Opus: 15/1.50/75. Haiku: 0.80/0.08/4.",
-    "openai": "Defaults = GPT-5-class: $1.25/$0.125/$10 per M tokens. "
-              "GPT-4.1: 2/0.50/8.",
-    "openrouter": "Defaults = Anthropic passthrough: $3/$0.30/$15. OpenRouter prices "
-                  "vary by provider route; set the route you actually compare against.",
-}
-COST_DESC = ("What this usage would have cost via API. Prices ($/M tokens) are dashboard "
-             "variables; cached prompt tokens priced at cache-read. Cache-write premiums "
-             "(e.g. Anthropic +25%) are not modelled. Running oMLX locally: $0.")
+# Cost-table rows = the models the exporter prices (its --price-models
+# allowlist); the exporter's opt-in --prices openrouter poll supplies
+# per-M-token list prices. Reference set chosen Dec 2026: Opus 5.5, Sonnet
+# 5.5, GPT-6-sol/luna/astra, and the current Qwen flash (the Qwen row tracks
+# the live price of whatever slug is allowlisted).
+COST_DESC = (
+    "What this workload would have cost at provider list prices: each row applies one "
+    "reference model's prices to the whole workload (usage counters carry no model "
+    "label). Formula: (prompt − cached)×cache-write + cached×cache-read + "
+    "completion×output, per million tokens; a missing cache-write/read premium falls "
+    "back to the input price, and a model with no output (or input) price is omitted. "
+    "Prices come from the exporter's opt-in `--prices "
+    "openrouter` poll (daily refresh); rows are empty while it is disabled. Not "
+    "modelled: long-context price tiers, cache-TTL re-writes, non-token fees. "
+    "Running oMLX locally: $0.")
 ALLTIME_DESC = ("All-Time = cumulative totals persisted by oMLX (~/.omlx/stats.json; "
                 "cleared via oMLX's own clear controls). Range = the selected time range.")
 
@@ -126,38 +128,85 @@ def _cnt(kind, win=""):
     return f"(sum({inner}) or vector(0))"
 
 
-def cost_expr(p, win=""):
-    """(prompt − cached)×$input + cached×$cache-read + completion×$output, /1e6.
+def _price(direction):
+    return f'sum by (model) (omlx_price_usd_per_million_tokens{{direction="{direction}"}})'
 
-    Empty-vector guards keep a missing `cached` series from silently dropping
-    the prompt term (vector binops drop unmatched series).
+
+def cost_expr(win=""):
+    """(prompt − cached)×cache-write + cached×cache-read + completion×output, /1e6.
+
+    One instant query, one series per priced model: each price family series
+    (model-labeled; rows = the exporter's --price-models allowlist) is the
+    many side of `on() group_left()` against the unlabeled scalar counts, so
+    the model label survives as the table's row key. A model lacking a
+    cache-write/read series falls back to its input price (no-premium models
+    price identically); a model with no output (or input) series drops out of
+    the table (every term needs it). With --prices off every term is empty:
+    the table is no-data, never $0.
     """
+    p, c, x = _cnt("prompt", win), _cnt("cached", win), _cnt("completion", win)
+    cw = f"({_price('cache_write')} or {_price('input')})"
+    cr = f"({_price('cache_read')} or {_price('input')})"
+    out = _price("output")
     return (
-        f"(_cnt_prompt - _cnt_cached) * ($cost_{p}_input / 1000000)\n"
-        f" + _cnt_cached * ($cost_{p}_cached / 1000000)\n"
-        f" + _cnt_completion * ($cost_{p}_output / 1000000)"
-        .replace("_cnt_prompt", _cnt("prompt", win))
-        .replace("_cnt_cached", _cnt("cached", win))
-        .replace("_cnt_completion", _cnt("completion", win))
+        f"(({cw} * on() group_left() ({p} - {c})\n"
+        f" + {cr} * on() group_left() {c}\n"
+        f" + {out} * on() group_left() {x}) / 1e6)"
     )
 
 
 # ================================================================ 1. Cost
-row("Estimated API cost (prices: dashboard variables)")
-place([
-    stat_pair("Anthropic", [
-        target(cost_expr("anthropic"), legend="All-Time"),
-        target(cost_expr("anthropic", win="$__range"), legend="Range"),
-    ], unit="currencyUSD", desc=COST_DESC + " " + ALLTIME_DESC),
-    stat_pair("OpenAI", [
-        target(cost_expr("openai"), legend="All-Time"),
-        target(cost_expr("openai", win="$__range"), legend="Range"),
-    ], unit="currencyUSD", desc=COST_DESC + " " + ALLTIME_DESC),
-    stat_pair("OpenRouter", [
-        target(cost_expr("openrouter"), legend="All-Time"),
-        target(cost_expr("openrouter", win="$__range"), legend="Range"),
-    ], unit="currencyUSD", desc=COST_DESC + " " + ALLTIME_DESC),
-], 5, 8)
+row("Estimated API cost (exporter pricing: --prices openrouter)")
+
+
+def cost_table():
+    """One table: rows = priced models, columns = Model / Range / All-Time.
+
+    Each target is an instant query yielding one series per model (model
+    label from the group_left join; legend {{model}}). "Series to rows"
+    converts each numeric-multi instant-table frame (Grafana >= 12 response
+    style; per-series frames on older versions) into a model/Value table —
+    the series column is keyed by the label name (model), NOT "Label".
+    "Join by fields" then merges the two targets on that model key, and
+    "Organize fields" renames Value #A/#B to Range/All-Time. (Join-by-labels
+    is not an option: instant-table frames carry no joinable labels field.)
+    """
+    return {
+        "datasource": DS,
+        "description": COST_DESC + " " + ALLTIME_DESC,
+        "fieldConfig": {"defaults": {
+            "custom": {"align": "auto", "cellOptions": {"type": "auto"},
+                       "filterable": False, "inspect": False},
+            "decimals": 2, "unit": "currencyUSD"}, "overrides": []},
+        "id": nid(),
+        "options": {"showHeader": True,
+                    "sortBy": [{"displayName": "All-Time", "desc": True}]},
+        "targets": [
+            # refid="A" twice is intentional: the end-of-file pass rewrites
+            # refIds sequentially per panel (A, B, ...), giving the transforms
+            # stable "Value #A"/"Value #B" names.
+            target(cost_expr(win="$__range"), refid="A", legend="{{model}}",
+                   instant=True, fmt="table"),
+            target(cost_expr(), refid="A", legend="{{model}}",
+                   instant=True, fmt="table"),
+        ],
+        "title": "Estimated API cost",
+        "type": "table",
+        "transformations": [
+            {"id": "seriesToRows",
+             "options": {"includeTime": False, "seriesToColumns": False}},
+            {"id": "joinByField", "options": {"byField": "model", "mode": "outer"}},
+            {"id": "organize", "options": {
+                "excludeByName": {"Time": True, "Time #A": True, "Time #B": True},
+                "indexByName": {},
+                "renameByName": {"model": "Model", "Value #A": "Range",
+                                 "Value #B": "All-Time"}}},
+        ],
+    }
+
+
+# h=8: header + 6 model rows at small cell height, no scrollbar.
+place([(cost_table(), 24)], 8)
 
 # ================================================================ 2. Serving stats
 row("Serving Stats")
@@ -254,16 +303,7 @@ variables = [
      "refresh": 1, "current": {"text": "prometheus", "value": "prometheus"},
      "hide": 0, "includeAll": False, "multi": False, "options": [], "regex": "",
      "skipUrlSync": False},
-]  # panels use the time picker; only datasource + provider prices are variables
-for p, (label, i, c, o) in PROVIDERS.items():
-    for kind, val, klabel in (("input", i, "input"), ("cached", c, "cache-read"),
-                              ("output", o, "output")):
-        variables.append({
-            "name": f"cost_{p}_{kind}", "type": "textbox",
-            "label": f"{label} $/M {klabel}",
-            "query": val, "current": {"text": val, "value": val},
-            "description": f"USD per million {klabel} tokens for {label}. {PRICING_NOTES[p]}",
-        })
+]  # panels use the time picker; the datasource picker is the only variable
 
 dash = {
     "annotations": {"list": [{"builtIn": 1,
@@ -271,10 +311,10 @@ dash = {
                               "enable": True, "hide": True,
                               "iconColor": "rgba(0, 211, 255, 1)",
                               "name": "Annotations & Alerts", "type": "dashboard"}]},
-    "description": "oMLX analytics: API-cost comparison and Serving Stats, counter "
-                   "tiles in All-Time (cumulative totals) and Range (the selected time "
-                   "range) variants, plus throughput trends and live state. Prices "
-                   "are dashboard variables.",
+    "description": "oMLX analytics: API-cost comparison priced by the exporter's "
+                   "opt-in OpenRouter poll and Serving Stats, counter tiles in "
+                   "All-Time (cumulative totals) and Range (the selected time "
+                   "range) variants, plus throughput trends and live state.",
     "editable": True, "fiscalYearStartMonth": 0, "graphTooltip": 1, "id": None,
     "links": [], "panels": _panels, "refresh": "1m", "schemaVersion": 39,
     "tags": ["omlx", "mlx", "llm", "cost"], "templating": {"list": variables},

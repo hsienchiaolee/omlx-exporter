@@ -8,8 +8,10 @@ Single-binary Prometheus exporter for [oMLX](https://github.com/jundot/omlx). Go
 standard library only — **never add dependencies**. `package main` split by
 concern: `config.go` (settings cascade + key sources), `schemas.go` (upstream
 payload types + the pinned counter/gauge classification rule), `scrape.go`
-(fetch fan-out), `render.go` (text format 0.0.4), `main.go` (flags + server).
-`dashboards/` holds the Grafana dashboard + its generator (see Conventions).
+(fetch fan-out), `prices.go` (opt-in provider pricing — the only external
+egress, off by default), `render.go` (text format 0.0.4), `main.go` (flags +
+server). `dashboards/` holds the Grafana dashboard + its generator (see
+Conventions).
 
 ## Commands
 
@@ -37,8 +39,12 @@ gofmt -l . && go vet ./... && golangci-lint run && go test -race ./... && go bui
   account `$USER` with `os/user` fallback) → `OMLX_ADMIN_KEY_FILE`. The
   keychain lookup passes only `-s <service> -a <account> -w`; the secret
   travels on the stdout pipe (argv shape is asserted by stub tests).
-- **Loopback only.** Every polling hop (including redirects) must satisfy
+- **Loopback only.** Every oMLX polling hop (including redirects) must satisfy
   `validateLoopback`. Non-loopback `--omlx` is a startup refusal, not a warning.
+  The sole scoped exception is the opt-in pricing poller (`--prices`, default
+  off): public unauthenticated https, never follows redirects, sends no
+  credentials (`prices.go`). `--prices` unset ⇒ zero non-loopback connections,
+  and `test/smoke.sh` pins "prices off by default" (no `omlx_price_*` series).
 - **Gauges vs counters.** Window aggregates roll down as data ages out; never
   expose them with counter semantics. `*_total` counters come only from the
   pinned mapping in `schemas.go` (the "Pinned cumulative mapping" header
@@ -60,8 +66,10 @@ gofmt -l . && go vet ./... && golangci-lint run && go test -race ./... && go bui
   active/waiting requests 2/1, gpt-oss-20b null idle + ttl 60.5;
   runtime_cache: llama-3.1-70b hits 2860,
   prefix_tokens_saved 22574352, escaped special model present, gpt-oss-20b
-  absent). Changing a fixture requires updating smoke expectations in the
-  same commit.
+  absent; prices (/api/v1/models, opt-in): opus-5.5 4/0.2/5/20 USD/M,
+  gpt-6-sol 2/0.2/-/10 (null cache_write omitted), :free and negative-router
+  entries pin the allowlist/negative skips). Changing a fixture requires
+  updating smoke expectations in the same commit.
 - **Linux CI compatibility.** `go test`/smoke run on ubuntu runners: nothing
   may require macOS tools at test time (the keychain is exercised via the
   `securityBinary` stub; tests must also isolate from the developer's real

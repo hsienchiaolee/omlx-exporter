@@ -13,6 +13,11 @@ loopback, and exposes Prometheus text-format metrics on `:9101/metrics`.
   It is **never** accepted as a process arg and **never** logged.
 - **Loopback-only polling:** the exporter refuses to start if `--omlx` points at a
   non-loopback host. The key only ever crosses the loopback interface.
+- **Opt-in pricing is the only external egress.** `--prices openrouter` (off by
+  default) polls a public, unauthenticated https endpoint on a day cadence;
+  redirects are never followed, no credentials are ever sent, and the response
+  is body-capped. With `--prices` unset the process makes zero non-loopback
+  connections.
 - **`/metrics` has no auth.** The private LAN/VPN is the access control; expose
   `:9101` only on trusted networks. `/metrics` itself contains no secrets (the smoke
   test asserts the key never appears in the body).
@@ -28,15 +33,32 @@ loopback, and exposes Prometheus text-format metrics on `:9101/metrics`.
 | `--window`           | `90d`                   | usage range polled (`7d`, `30d`, `90d`); grammar `digits` + `m/h/d/w`; ranges outside upstream's set (`today`/`yesterday`/`7d`/`30d`/`90d`/`month`) return 422 (target shows down); `today` is reserved (the `range=today` scrape owns that label); becomes the `window` label |
 | `--timeout`          | `10s`                   | per-scrape upstream fetch timeout                                                                                                                                 |
 | `--keychain-service` | `omlx-exporter`         | macOS Keychain service name to read the main API key from                                                                                                         |
+| `--prices`           | —                       | provider price poller — the **only external egress**, off by default: `openrouter`                                                                               |
+| `--price-models`     | —                       | comma-separated price slugs to export (required with `--prices`); exact id match, so `:batch`/`:free` variants appear only when listed                           |
+| `--prices-interval`  | `24h`                   | price refresh interval; failures retry on a bounded ladder (1m→5m→15m→1h), then the normal cycle resumes                                                         |
 | `--dump`             | —                       | print raw pretty JSON for `usage\|today\|stats\|activity\|server-info\|device-info` and exit                                                                      |
 | `--version`          | —                       | print version and exit: bare tag (`0.3.1`) for tagged builds, `0.3.1-3-gabc1234` between tags, `dev-<sha>` for stamped dev builds (`deploy.sh`), `dev-dev` from a plain `go build`                                  |
 
 Non-secret settings can live in `~/.config/omlx-exporter/config.json`
 (`$XDG_CONFIG_HOME` respected) instead of flags — `keychainService`, `omlx`,
-`listen`, `window`, `timeout` (Go duration string):
+`listen`, `window`, `timeout` (Go duration string), and the pricing keys
+`prices`, `priceModels` (string array), `pricesInterval`:
 
 ```json
-{ "omlx": "http://127.0.0.1:8000", "window": "30d", "keychainService": "omlx-exporter" }
+{
+  "omlx": "http://127.0.0.1:8000",
+  "window": "30d",
+  "keychainService": "omlx-exporter",
+  "prices": "openrouter",
+  "priceModels": [
+    "anthropic/claude-opus-5.5",
+    "anthropic/claude-sonnet-5.5",
+    "openai/gpt-6-sol",
+    "openai/gpt-6-luna",
+    "openai/gpt-6-astra",
+    "qwen/qwen3.8-flash"
+  ]
+}
 ```
 
 Precedence: **flags > config file > defaults**. Secrets live in neither flags
@@ -110,6 +132,8 @@ full names sharing the shown prefix/suffix (e.g.
 | `omlx_memory_pressure_bytes`                                                           | `level` = `current`\|`soft`\|`hard`                                         | governor usage (`current`) and thresholds (`soft`/`hard`); gauge                |
 | `omlx_memory_pressure_enabled`                                                         | —                                                                           | 0/1 gauge                                                                       |
 | `omlx_memory_pressure`                                                                 | `level`                                                                     | info metric: the active level has value 1                                       |
+| `omlx_price_usd_per_million_tokens`                                                    | `provider`, `model`, `direction` = `input`\|`cache_read`\|`cache_write`\|`output` | opt-in (`--prices`): provider list price; gauges; families absent when disabled |
+| `omlx_price_last_refresh_timestamp_seconds`                                            | `provider`                                                                  | last successful price refresh; staleness = `time() - this`                      |
 
 Null (or absent) upstream speed fields mean **the series is omitted**, not zero.
 
@@ -156,6 +180,22 @@ shape, and assert the new series in `test/smoke.sh`.
 Inspect captures before sharing them: oMLX ≤ 0.8.2 embedded the main API key in
 plaintext in `stats` responses (upstream `jundot/omlx` #5491, fixed in later
 releases). The exporter itself never exposes response bodies.
+
+## Provider pricing (`--prices`, opt-in)
+
+`--prices openrouter` exports provider list prices so the Grafana dashboard can
+answer "what would this have cost on model X" with no hand-maintained price
+tables. The pinned public endpoint is fetched unauthenticated (https, no
+redirects, body-capped) at startup and every `--prices-interval` (default
+`24h`); failures are logged, retried on a bounded ladder (1m→5m→15m→1h), and
+visible as staleness in `omlx_price_last_refresh_timestamp_seconds` (both
+price families are absent until the first successful fetch) — the
+exporter keeps serving the last good snapshot, and with `--prices` unset it
+makes zero non-loopback connections and exports no price families at all.
+Only `--price-models` slugs are exported (exact id match: `:batch`/`:free`
+variants appear only when listed; negative router meta-prices are skipped).
+Not modelled: per-request long-context price tiers and non-token fees (minor
+for typical workloads).
 
 ## Development
 
@@ -262,13 +302,13 @@ scrape_configs:
 ## Grafana dashboard
 
 `dashboards/omlx-analytics.json` — analytics built on oMLX's serving-statistics
-tiles (plus Output Tokens), leading with an "Estimated API cost" row answering
-"what would this usage have cost on Anthropic / OpenAI / OpenRouter". Counter
+tiles (plus Output Tokens), leading with an "Estimated API cost" table: each
+row applies one allowlisted model's list prices to the whole workload, priced
+by the exporter's opt-in `--prices` poll (rows are empty while it is
+disabled). Counter
 tiles show **All-Time** (the exporter counters: cumulative totals persisted by
 oMLX) and **Range** (`increase()` over the Grafana time picker); the two speed
-tiles show lifetime means (oMLX exposes only means). Provider prices are
-editable dashboard variables in USD per million tokens (input / cache-read /
-output; cache-write premiums are not modelled).
+tiles show lifetime means (oMLX exposes only means).
 
 Import via Dashboards → Import → upload the JSON (or file-provision it): panels
 bind their datasource through the `DATA_SOURCE` dashboard variable, so the

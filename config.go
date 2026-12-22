@@ -24,6 +24,11 @@ type config struct {
 	base    string // validated loopback base URL of oMLX, no trailing slash
 	window  string // validated usage range (e.g. "90d"); becomes the window label
 	timeout time.Duration
+
+	// Opt-in provider pricing (the only external egress; zero values = off).
+	prices         string        // "" | "openrouter"
+	priceModels    []string      // allowlisted provider slugs (exact id match)
+	pricesInterval time.Duration // refresh interval when prices enabled
 }
 
 // Keychain integration (macOS): the exporter auto-detects a generic password
@@ -99,11 +104,14 @@ func resolveAdminKey(service string) (string, error) {
 // Secrets must never live in it: it references keychain/file sources, it
 // does not contain keys.
 type fileConfig struct {
-	KeychainService string `json:"keychainService"`
-	OMLX            string `json:"omlx"`
-	Listen          string `json:"listen"`
-	Window          string `json:"window"`
-	Timeout         string `json:"timeout"` // Go duration, e.g. "10s"
+	KeychainService string   `json:"keychainService"`
+	OMLX            string   `json:"omlx"`
+	Listen          string   `json:"listen"`
+	Window          string   `json:"window"`
+	Timeout         string   `json:"timeout"` // Go duration, e.g. "10s"
+	Prices          string   `json:"prices"`  // "" | "openrouter"
+	PriceModels     []string `json:"priceModels"`
+	PricesInterval  string   `json:"pricesInterval"` // Go duration, e.g. "24h"
 }
 
 // configPath is the settings file location; "" when undeterminable.

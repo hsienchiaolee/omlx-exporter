@@ -102,6 +102,15 @@ const (
 	serverInfoBody = `{"mock":true,"host":"127.0.0.1","port":18000,
 	 "note":"UNDOCUMENTED upstream shape; placeholder for --dump schema pinning",
 	 "aliases":["localhost","127.0.0.1"]}`
+	pricesBody = `{"mock":true,
+	 "note":"pinned fixture: OpenRouter /api/v1/models public pricing shape; smoke-pinned",
+	 "data":[
+	   {"id":"anthropic/claude-opus-5.5","pricing":{"prompt":"0.000004","completion":"0.00002",
+	    "input_cache_read":"0.0000002","input_cache_write":"0.000005"}},
+	   {"id":"openai/gpt-6-sol","pricing":{"prompt":"0.000002","completion":"0.00001",
+	    "input_cache_read":"0.0000002"}},
+	   {"id":"anthropic/claude-opus-5.5:free","pricing":{"prompt":"0","completion":"0"}},
+	   {"id":"openrouter/auto","pricing":{"prompt":"-1","completion":"-1"}}]}`
 	deviceInfoBody = `{"mock":true,"chip":"Mock Silicon","memory_gb":999,
 	 "note":"UNDOCUMENTED upstream shape; placeholder for --dump schema pinning"}`
 	notFoundBody  = `{"detail":"not found"}`
@@ -160,6 +169,10 @@ func main() {
 	mux.HandleFunc("/admin/api/server-info", requireAuth(func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, serverInfoBody)
 	}))
+	// OpenRouter pricing endpoint (public API: unauthenticated by shape).
+	mux.HandleFunc("/api/v1/models", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, http.StatusOK, pricesBody)
+	})
 	mux.HandleFunc("/admin/api/device-info", requireAuth(func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, deviceInfoBody)
 	}))

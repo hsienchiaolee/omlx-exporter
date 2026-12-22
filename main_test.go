@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -221,14 +222,15 @@ func TestLoadFileConfig(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", dir)
 	path := filepath.Join(dir, "omlx-exporter", "config.json")
 
-	if fc, err := loadFileConfig(); err != nil || fc != (fileConfig{}) {
+	if fc, err := loadFileConfig(); err != nil || !reflect.DeepEqual(fc, fileConfig{}) {
 		t.Errorf("missing file: got %+v, %v; want zero value, no error", fc, err)
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	body := `{"keychainService":"my-svc","omlx":"http://127.0.0.1:8123",
-	"listen":"127.0.0.1:9999","window":"7d","timeout":"3s"}`
+	"listen":"127.0.0.1:9999","window":"7d","timeout":"3s",
+	"prices":"openrouter","priceModels":["a/b","c/d"],"pricesInterval":"1h"}`
 	if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -239,8 +241,9 @@ func TestLoadFileConfig(t *testing.T) {
 	want := fileConfig{
 		KeychainService: "my-svc", OMLX: "http://127.0.0.1:8123",
 		Listen: "127.0.0.1:9999", Window: "7d", Timeout: "3s",
+		Prices: "openrouter", PriceModels: []string{"a/b", "c/d"}, PricesInterval: "1h",
 	}
-	if fc != want {
+	if !reflect.DeepEqual(fc, want) {
 		t.Errorf("got %+v, want %+v", fc, want)
 	}
 	if err := os.WriteFile(path, []byte("{not json"), 0o644); err != nil {
@@ -562,7 +565,7 @@ func TestScrapeRejectsOffLoopbackRedirect(t *testing.T) {
 
 func TestServeMethodAndPaths(t *testing.T) {
 	c := config{base: "http://127.0.0.1:1", window: "90d", timeout: time.Second}
-	srv := httptest.NewServer(serve(c, "k"))
+	srv := httptest.NewServer(serve(c, "k", nil))
 	defer srv.Close()
 
 	resp, err := http.Post(srv.URL+"/metrics", "text/plain", nil)

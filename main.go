@@ -3,17 +3,21 @@
 // exposes only GET /metrics.
 //
 // Security posture:
-//   - All polling targets must be loopback (the main key is sent as a bearer
-//     token; it must never leave the machine).
+//   - All oMLX polling targets must be loopback (the main key is sent as a
+//     bearer token; it must never leave the machine).
 //   - The main API key comes from the environment (OMLX_ADMIN_KEY), the
 //     macOS Keychain (generic password, service "omlx-exporter"), or a file
 //     (OMLX_ADMIN_KEY_FILE); it is never taken from process args and never
 //     logged.
 //   - Access control for /metrics is the network itself: it listens on the
 //     private LAN/VPN by default; there is no auth on /metrics.
+//   - Opt-in provider pricing (--prices, off by default) is the ONLY
+//     external egress: unauthenticated https, no redirects, no credentials
+//     (prices.go).
 //
 // Layout: config.go (settings + key sources), schemas.go (upstream shapes),
-// scrape.go (fetch), render.go (text format), main.go (flags + server).
+// scrape.go (fetch), prices.go (opt-in pricing), render.go (text format),
+// main.go (flags + server).
 package main
 
 import (
@@ -68,7 +72,7 @@ const (
 // Server
 // ---------------------------------------------------------------------------
 
-func serve(c config, key string) http.Handler {
+func serve(c config, key string, prices *priceStore) http.Handler {
 	mux := http.NewServeMux()
 	var mu sync.Mutex
 	mux.HandleFunc("/metrics", func(w http.ResponseWriter, r *http.Request) {
@@ -86,6 +90,11 @@ func serve(c config, key string) http.Handler {
 		}
 		w.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
 		io.WriteString(w, render(c, results))
+		if prices != nil {
+			var pb bytes.Buffer
+			renderPrices(&pb, prices.snapshot())
+			io.WriteString(w, pb.String())
+		}
 	})
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
@@ -123,6 +132,12 @@ func main() {
 	timeout := flag.Duration("timeout", 0, "per-scrape upstream fetch timeout; default 10s")
 	keychainService := flag.String("keychain-service", "",
 		"macOS Keychain service name for the main API key; default omlx-exporter")
+	prices := flag.String("prices", "",
+		"provider price poller (the only external egress; off by default): openrouter")
+	priceModels := flag.String("price-models", "",
+		"comma-separated price slugs to export (required with --prices), e.g. anthropic/claude-opus-5.5,openai/gpt-6-sol")
+	pricesInterval := flag.Duration("prices-interval", 0,
+		"price refresh interval; default 24h")
 	dump := flag.String("dump", "",
 		"print raw pretty JSON for usage|today|stats|activity|server-info|device-info and exit")
 	showVersion := flag.Bool("version", false, "print version and exit")
@@ -171,6 +186,38 @@ func main() {
 		timeout: timeoutVal,
 	}
 
+	// Opt-in pricing cascade: flags > config file > off/24h.
+	c.prices = strings.ToLower(pick(*prices, fc.Prices))
+	if c.prices != "" && c.prices != "openrouter" {
+		log.Fatalf("unsupported --prices %q (want openrouter; empty = off)", c.prices)
+	}
+	c.priceModels = parsePriceModels(*priceModels, fc.PriceModels)
+	if c.prices != "" && len(c.priceModels) == 0 {
+		log.Fatalf("--prices %s requires --price-models (comma-separated slugs)", c.prices)
+	}
+	if _, err := pricesEndpoint(); err != nil {
+		log.Fatal(err)
+	}
+	intervalVal := *pricesInterval
+	fromFile := false
+	if intervalVal == 0 && fc.PricesInterval != "" {
+		d, err := time.ParseDuration(fc.PricesInterval)
+		if err != nil {
+			log.Fatalf("config pricesInterval %q: %v", fc.PricesInterval, err)
+		}
+		intervalVal, fromFile = d, true
+	}
+	if intervalVal < 0 {
+		if fromFile {
+			log.Fatalf("config pricesInterval %q: must be positive", fc.PricesInterval)
+		}
+		log.Fatalf("--prices-interval must be positive (got %s)", intervalVal)
+	}
+	c.pricesInterval = intervalVal
+	if c.pricesInterval == 0 {
+		c.pricesInterval = 24 * time.Hour
+	}
+
 	if *dump != "" {
 		if err := validateWindow(c.window); err != nil {
 			log.Fatal(err)
@@ -200,12 +247,41 @@ func main() {
 		log.Fatalf("invalid --listen %q: %v", c.listen, err)
 	}
 
+	store := &priceStore{}
+	if c.prices != "" {
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		go refreshPricesLoop(ctx, c, store)
+		log.Printf("prices: provider=%s interval=%s slugs=%d (external egress, unauthenticated https)",
+			c.prices, c.pricesInterval, len(c.priceModels))
+	}
 	server := &http.Server{
 		Addr:              c.listen,
-		Handler:           serve(c, key),
+		Handler:           serve(c, key, store),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 	log.Printf("omlx-exporter listening on %s (omlx=%s window=%s timeout=%s build=%s)",
 		c.listen, c.base, c.window, c.timeout, build)
 	log.Fatal(server.ListenAndServe())
+}
+
+// parsePriceModels merges flag (comma-separated) and config-file slug lists;
+// flags win entirely when present. Whitespace is trimmed, empties dropped.
+func parsePriceModels(flagValue string, fileValue []string) []string {
+	var out []string
+	add := func(s string) {
+		if s = strings.TrimSpace(s); s != "" {
+			out = append(out, s)
+		}
+	}
+	if flagValue != "" {
+		for _, s := range strings.Split(flagValue, ",") {
+			add(s)
+		}
+		return out
+	}
+	for _, s := range fileValue {
+		add(s)
+	}
+	return out
 }

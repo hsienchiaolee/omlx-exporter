@@ -231,9 +231,42 @@ done
 expect "$TMP/dump-usage.json" "usage dump echoes range=90d" '"range": "90d"'
 expect "$TMP/dump-today.json" "today dump echoes range=today" '"range": "today"'
 
+echo "== pricing (opt-in) =="
+# Default posture: no price series without --prices (loopback-only by default).
+refute "$METRICS" "prices off by default" 'omlx_price_'
+stop "$EXP_PID"; EXP_PID=""
+OMLX_ADMIN_KEY="$MOCK_KEY" OMLX_PRICES_URL="$MOCK/api/v1/models" \
+  "$TMP/omlx-exporter" --omlx "$MOCK" --listen "$LISTEN" \
+  --prices openrouter --price-models "anthropic/claude-opus-5.5,openai/gpt-6-sol,openai/not-listed" \
+  >"$TMP/exporter-prices.log" 2>&1 & EXP_PID=$!
+for _ in $(seq 40); do
+  curl -s "http://$LISTEN/metrics" 2>/dev/null | grep -q 'omlx_price_last_refresh' && break
+  sleep 0.25
+done
+fetch_metrics "$LISTEN" "$TMP/metrics-prices.txt" || {
+  echo "FAIL: /metrics never answered (prices run)" >&2; tail -n 20 "$TMP/exporter-prices.log" >&2; exit 1; }
+MP="$TMP/metrics-prices.txt"
+expect "$MP" "price input 4/M"       'omlx_price_usd_per_million_tokens\{provider="openrouter",model="anthropic/claude-opus-5.5",direction="input"\} 4$'
+expect "$MP" "price cache_read 0.2/M" 'omlx_price_usd_per_million_tokens\{provider="openrouter",model="anthropic/claude-opus-5.5",direction="cache_read"\} 0.2$'
+expect "$MP" "price cache_write 5/M"  'omlx_price_usd_per_million_tokens\{provider="openrouter",model="anthropic/claude-opus-5.5",direction="cache_write"\} 5$'
+expect "$MP" "price output 20/M"      'omlx_price_usd_per_million_tokens\{provider="openrouter",model="anthropic/claude-opus-5.5",direction="output"\} 20$'
+expect "$MP" "gpt-6-sol input 2/M"    'omlx_price_usd_per_million_tokens\{provider="openrouter",model="openai/gpt-6-sol",direction="input"\} 2$'
+expect "$MP" "gpt-6-sol cache_read 0.2/M" 'omlx_price_usd_per_million_tokens\{provider="openrouter",model="openai/gpt-6-sol",direction="cache_read"\} 0.2$'
+expect "$MP" "gpt-6-sol output 10/M"  'omlx_price_usd_per_million_tokens\{provider="openrouter",model="openai/gpt-6-sol",direction="output"\} 10$'
+refute "$MP" "gpt-6-sol cache_write omitted (absent upstream)" 'model="openai/gpt-6-sol",direction="cache_write"'
+refute "$MP" ":free variant not exported (exact-match allowlist)" 'claude-opus-5.5:free'
+refute "$MP" "negative router prices skipped" 'model="openrouter/auto"'
+expect "$MP" "refresh timestamp present" '^omlx_price_last_refresh_timestamp_seconds\{provider="openrouter"\} [0-9]+$'
+stop "$EXP_PID"; EXP_PID=""
+OMLX_ADMIN_KEY="$MOCK_KEY" "$TMP/omlx-exporter" --omlx "$MOCK" --listen "$LISTEN" >"$TMP/exporter.log" 2>&1 & EXP_PID=$!
+need_metrics "$LISTEN" "$METRICS" "$TMP/exporter.log"
+guard "--prices requires --price-models" "price-models" --omlx "$MOCK" --listen 127.0.0.1:19106 --prices openrouter
+guard "unsupported --prices rejected"    "unsupported --prices" --omlx "$MOCK" --prices bogus
+
 echo "== promtool (optional) =="
 if command -v promtool >/dev/null 2>&1; then
   promtool check metrics < "$METRICS" && echo "ok: promtool check metrics"
+  promtool check metrics < "$MP" && echo "ok: promtool check metrics (prices exposition)"
 else
   echo "skip: promtool not installed (install Prometheus tools and re-run to validate exposition format)"
 fi

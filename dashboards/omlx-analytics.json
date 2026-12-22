@@ -96,7 +96,7 @@
           "format": "table"
         }
       ],
-      "title": "Estimated API cost",
+      "title": "",
       "type": "table",
       "transformations": [
         {

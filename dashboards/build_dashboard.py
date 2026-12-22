@@ -187,7 +187,9 @@ def cost_table():
             target(cost_expr(), refid="A", legend="{{model}}",
                    instant=True, fmt="table"),
         ],
-        "title": "Estimated API cost",
+        # Empty title: the row header is the label. Grafana still renders a
+        # small info icon (the description tooltip) at the panel's top-left.
+        "title": "",
         "type": "table",
         "transformations": [
             {"id": "seriesToRows",

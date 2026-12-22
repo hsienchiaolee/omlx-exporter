@@ -107,17 +107,14 @@ def ts(title, tgt, unit="", desc="", tr=None):
 # 5.5, GPT-6-sol/luna/astra, and the current Qwen flash (the Qwen row tracks
 # the live price of whatever slug is allowlisted).
 COST_DESC = (
-    "What this workload would have cost at provider list prices: each row applies one "
-    "reference model's prices to the whole workload (usage counters carry no model "
-    "label). Formula: (prompt − cached)×cache-write + cached×cache-read + "
-    "completion×output, per million tokens; a missing cache-write/read premium falls "
-    "back to the input price, and a model with no output (or input) price is omitted. "
-    "Prices come from the exporter's opt-in `--prices "
-    "openrouter` poll (daily refresh); rows are empty while it is disabled. Not "
-    "modelled: long-context price tiers, cache-TTL re-writes, non-token fees. "
-    "Running oMLX locally: $0.")
-ALLTIME_DESC = ("All-Time = cumulative totals persisted by oMLX (~/.omlx/stats.json; "
-                "cleared via oMLX's own clear controls). Range = the selected time range.")
+    "Each row applies one reference model's list prices to the whole workload: "
+    "(prompt − cached)×cache-write + cached×cache-read + completion×output, per "
+    "million tokens (missing cache premiums fall back to the input price). "
+    "Prices: exporter's opt-in `--prices openrouter` poll, daily refresh; rows "
+    "are empty while disabled. Not modelled: context-price tiers, cache-TTL "
+    "re-writes, non-token fees. Running oMLX locally: $0.")
+ALLTIME_DESC = ("All-Time = oMLX's persisted lifetime totals; "
+                "Range = the selected time range.")
 
 
 def _cnt(kind, win=""):
@@ -156,7 +153,7 @@ def cost_expr(win=""):
 
 
 # ================================================================ 1. Cost
-row("Estimated API cost (exporter pricing: --prices openrouter)")
+row("Estimated API cost")
 
 
 def cost_table():

@@ -32,7 +32,7 @@
       },
       "id": 11,
       "panels": [],
-      "title": "Estimated API cost (exporter pricing: --prices openrouter)",
+      "title": "Estimated API cost",
       "type": "row"
     },
     {
@@ -40,7 +40,7 @@
         "type": "prometheus",
         "uid": "${DATA_SOURCE}"
       },
-      "description": "What this workload would have cost at provider list prices: each row applies one reference model's prices to the whole workload (usage counters carry no model label). Formula: (prompt \u2212 cached)\u00d7cache-write + cached\u00d7cache-read + completion\u00d7output, per million tokens; a missing cache-write/read premium falls back to the input price, and a model with no output (or input) price is omitted. Prices come from the exporter's opt-in `--prices openrouter` poll (daily refresh); rows are empty while it is disabled. Not modelled: long-context price tiers, cache-TTL re-writes, non-token fees. Running oMLX locally: $0. All-Time = cumulative totals persisted by oMLX (~/.omlx/stats.json; cleared via oMLX's own clear controls). Range = the selected time range.",
+      "description": "Each row applies one reference model's list prices to the whole workload: (prompt \u2212 cached)\u00d7cache-write + cached\u00d7cache-read + completion\u00d7output, per million tokens (missing cache premiums fall back to the input price). Prices: exporter's opt-in `--prices openrouter` poll, daily refresh; rows are empty while disabled. Not modelled: context-price tiers, cache-TTL re-writes, non-token fees. Running oMLX locally: $0. All-Time = oMLX's persisted lifetime totals; Range = the selected time range.",
       "fieldConfig": {
         "defaults": {
           "custom": {
@@ -155,7 +155,7 @@
         "type": "prometheus",
         "uid": "${DATA_SOURCE}"
       },
-      "description": "All-Time = cumulative totals persisted by oMLX (~/.omlx/stats.json; cleared via oMLX's own clear controls). Range = the selected time range.",
+      "description": "All-Time = oMLX's persisted lifetime totals; Range = the selected time range.",
       "fieldConfig": {
         "defaults": {
           "unit": "short",
@@ -226,7 +226,7 @@
         "type": "prometheus",
         "uid": "${DATA_SOURCE}"
       },
-      "description": "Prompt tokens (includes cached; see Cache Efficiency for the cached share). All-Time = cumulative totals persisted by oMLX (~/.omlx/stats.json; cleared via oMLX's own clear controls). Range = the selected time range.",
+      "description": "Prompt tokens (includes cached; see Cache Efficiency for the cached share). All-Time = oMLX's persisted lifetime totals; Range = the selected time range.",
       "fieldConfig": {
         "defaults": {
           "unit": "short",
@@ -297,7 +297,7 @@
         "type": "prometheus",
         "uid": "${DATA_SOURCE}"
       },
-      "description": "Completion (output) tokens generated. All-Time = cumulative totals persisted by oMLX (~/.omlx/stats.json; cleared via oMLX's own clear controls). Range = the selected time range.",
+      "description": "Completion (output) tokens generated. All-Time = oMLX's persisted lifetime totals; Range = the selected time range.",
       "fieldConfig": {
         "defaults": {
           "unit": "short",
@@ -368,7 +368,7 @@
         "type": "prometheus",
         "uid": "${DATA_SOURCE}"
       },
-      "description": "cached / prompt tokens; 0% when the range has no traffic. All-Time = cumulative totals persisted by oMLX (~/.omlx/stats.json; cleared via oMLX's own clear controls). Range = the selected time range.",
+      "description": "cached / prompt tokens; 0% when the range has no traffic. All-Time = oMLX's persisted lifetime totals; Range = the selected time range.",
       "fieldConfig": {
         "defaults": {
           "unit": "percentunit",

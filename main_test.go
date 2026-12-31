@@ -383,6 +383,10 @@ func TestEndpoints(t *testing.T) {
 		targetUsageToday:   "http://127.0.0.1:8000/admin/api/usage?range=today",
 		targetStatsAlltime: "http://127.0.0.1:8000/admin/api/stats?scope=alltime",
 		targetActivity:     "http://127.0.0.1:8000/admin/api/activity",
+		targetStatus:       "http://127.0.0.1:8000/api/status",
+	}
+	if len(got) != len(want) {
+		t.Errorf("endpoints() has %d entries, want %d", len(got), len(want))
 	}
 	for k, w := range want {
 		if got[k] != w {
@@ -500,6 +504,27 @@ func TestRenderDegradedTargets(t *testing.T) {
 	} {
 		if strings.Contains(got, bad) {
 			t.Errorf("body must not contain %q (no parseable usage data)", bad)
+		}
+	}
+}
+
+// The version label is the only server_info content sourced from the status
+// target: with status down (or its version field absent) and stats healthy,
+// server_info must render its other labels and omit version.
+func TestRenderStatusDownOmitsVersionLabel(t *testing.T) {
+	c := config{window: "90d"}
+	stats := `{"host":"127.0.0.1","port":18000}`
+	for name, status := range map[string]fetchResult{
+		"down":  {target: targetStatus, status: 503},
+		"empty": okResult(targetStatus, `{"status":"ok"}`),
+	} {
+		got := render(c, []fetchResult{okResult(targetStatsAlltime, stats), status})
+		want := `omlx_server_info{host="127.0.0.1",port="18000"} 1`
+		if !strings.Contains(got, want) {
+			t.Errorf("%s: body missing %q", name, want)
+		}
+		if strings.Contains(got, `omlx_server_info{version=`) {
+			t.Errorf("%s: body must not carry a version label", name)
 		}
 	}
 }

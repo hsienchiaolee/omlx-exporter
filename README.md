@@ -1,8 +1,9 @@
 # omlx-exporter
 
 A small single-binary Prometheus exporter for [oMLX](https://github.com/jundot/omlx), a
-local LLM server on Apple Silicon. It runs next to oMLX, polls oMLX's admin API over
-loopback, and exposes Prometheus text-format metrics on `:9101/metrics`.
+local LLM server on Apple Silicon. It runs next to oMLX, polls oMLX's admin API
+(and its main-API status endpoint) over loopback, and exposes Prometheus text-format
+metrics on `:9101/metrics`.
 
 ## Security posture
 
@@ -118,7 +119,7 @@ full names sharing the shown prefix/suffix (e.g.
 | `omlx_avg_prefill_tps`, `omlx_avg_generation_tps`                                      | —                                                                           | lifetime means; gauges                                                          |
 | `omlx_cache_efficiency`                                                                | —                                                                           | lifetime percent (`100*cached/prompt`); gauge                                   |
 | `omlx_api_key_set`                                                                     | —                                                                           | 1 when oMLX has an API key configured                                           |
-| `omlx_server_info`                                                                     | `version` (oMLX, from `/api/status`; omitted when down), `host`, `port`, `engine_*_version` | info metric, always 1                                                     |
+| `omlx_server_info`                                                                     | `version` (oMLX, from `/api/status`; omitted when the status target is down or the field is absent), `host`, `port`, `engine_*_version` | info metric, always 1                                                     |
 | `omlx_kv_cache_{hits,misses,evictions,saves,loads,errors}_total`                       | `model`                                                                     | counters: KV-cache activity since server start                                  |
 | `omlx_prefix_cache_{hits,misses}_total`, `omlx_prefix_tokens_saved_total`              | `model`                                                                     | counters; `tokens_saved` = prompt tokens not re-prefilled                       |
 | `omlx_kv_cache_indexed_blocks`, `omlx_kv_cache_hot_bytes`, `omlx_kv_cache_hot_entries` | `model`                                                                     | KV-cache sizes; gauges                                                          |

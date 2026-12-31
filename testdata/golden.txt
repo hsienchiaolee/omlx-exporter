@@ -7,6 +7,7 @@ omlx_target_up{target="usage-window"} 1
 omlx_target_up{target="usage-today"} 1
 omlx_target_up{target="stats-alltime"} 1
 omlx_target_up{target="activity"} 1
+omlx_target_up{target="status"} 1
 # HELP omlx_usage_history_enabled oMLX usage history enabled flag (from the usage response).
 # TYPE omlx_usage_history_enabled gauge
 omlx_usage_history_enabled 1
@@ -70,7 +71,7 @@ omlx_usage_window_seconds{model="q \"x\"/y",kind="request",window="90d"} 4
 # TYPE omlx_cache_efficiency gauge
 # HELP omlx_api_key_set 1 when oMLX has an API key configured.
 # TYPE omlx_api_key_set gauge
-# HELP omlx_server_info Server identity and engine versions as labels; value is always 1.
+# HELP omlx_server_info Server identity (oMLX version, host, port) and engine versions as labels; value is always 1.
 # TYPE omlx_server_info gauge
 # HELP omlx_kv_cache_hits_total KV-cache lookup hits per model. Cumulative total; upstream persists (stats.json, explicit clears); increase() handles resets.
 # TYPE omlx_kv_cache_hits_total counter
@@ -107,7 +108,7 @@ omlx_avg_prefill_tps 600.5
 omlx_avg_generation_tps 40.25
 omlx_cache_efficiency 90.5
 omlx_api_key_set 1
-omlx_server_info{host="127.0.0.1",port="18000",engine_mlx_version="0.31.0",engine_mlx_lm_version="0.26.1"} 1
+omlx_server_info{version="0.8.10",host="127.0.0.1",port="18000",engine_mlx_version="0.31.0",engine_mlx_lm_version="0.26.1"} 1
 omlx_kv_cache_hits_total{model="llama-a"} 2860
 omlx_kv_cache_hits_total{model="q \"x\"/y"} 10
 omlx_kv_cache_misses_total{model="llama-a"} 4

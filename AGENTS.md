@@ -64,6 +64,8 @@ gofmt -l . && go vet ./... && golangci-lint run && go test -race ./... && go bui
   stats: requests_total 4321, tokens 1000000/25000/900000, uptime 3600.5,
   cache_efficiency 90.5; activity: llama-3.1-70b pinned+loading true,
   active/waiting requests 2/1, gpt-oss-20b null idle + ttl 60.5;
+  status (/api/status, scraped): version 0.8.10 (→ server_info
+  version label);
   runtime_cache: llama-3.1-70b hits 2860,
   prefix_tokens_saved 22574352, escaped special model present, gpt-oss-20b
   absent; prices (/api/v1/models, opt-in): opus-5.5 4/0.2/5/20 USD/M,

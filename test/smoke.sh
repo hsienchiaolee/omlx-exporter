@@ -77,6 +77,7 @@ expect "$METRICS" "target_up usage-window=1"        '^omlx_target_up\{target="us
 expect "$METRICS" "target_up usage-today=1"         '^omlx_target_up\{target="usage-today"\} 1$'
 expect "$METRICS" "target_up stats-alltime=1"       '^omlx_target_up\{target="stats-alltime"\} 1$'
 expect "$METRICS" "target_up activity=1"            '^omlx_target_up\{target="activity"\} 1$'
+expect "$METRICS" "target_up status=1"              '^omlx_target_up\{target="status"\} 1$'
 expect "$METRICS" "usage history enabled"           '^omlx_usage_history_enabled 1$'
 expect "$METRICS" "HELP+TYPE on every family"       '^# TYPE omlx_usage_window_tokens gauge$'
 
@@ -120,6 +121,7 @@ expect "$METRICS" "avg_generation_tps"           '^omlx_avg_generation_tps 40.25
 expect "$METRICS" "cache_efficiency percent"     '^omlx_cache_efficiency 90.5$'
 expect "$METRICS" "api_key_set"                  '^omlx_api_key_set 1$'
 expect "$METRICS" "server_info engine label"     '^omlx_server_info\{.*engine_mlx_lm_version="0.26.1".*\} 1$'
+expect "$METRICS" "server_info omlx version"     '^omlx_server_info\{version="0.8.10",.*\} 1$'
 expect "$METRICS" "active_requests queue"        '^omlx_active_requests 2$'
 expect "$METRICS" "waiting_requests queue"       '^omlx_waiting_requests 1$'
 expect "$METRICS" "memory pool used"             '^omlx_model_memory_pool_bytes\{kind="used"\} 43000$'
@@ -222,7 +224,7 @@ test "$(grep -c '^# TYPE omlx_model_loaded gauge$' "$TMP/metrics-fb.txt")" = 1 \
 stop "$EXP4_PID"; stop "$MOCK4_PID"; EXP4_PID=""; MOCK4_PID=""
 
 echo "== --dump =="
-for d in usage today stats activity server-info device-info; do
+for d in usage today stats activity status server-info device-info; do
   out="$TMP/dump-$d.json"
   "$TMP/omlx-exporter" --omlx "$MOCK" --dump "$d" >"$out"
   "$TMP/jsoncheck" "$out" && echo "ok: --dump $d is valid JSON"

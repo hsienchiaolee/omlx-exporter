@@ -66,6 +66,7 @@ const (
 	targetUsageToday   = "usage-today"
 	targetStatsAlltime = "stats-alltime"
 	targetActivity     = "activity"
+	targetStatus       = "status"
 )
 
 // ---------------------------------------------------------------------------
@@ -108,6 +109,7 @@ var dumpEndpoints = map[string]string{
 	"today":       "/admin/api/usage?range=today",
 	"stats":       "/admin/api/stats?scope=alltime",
 	"activity":    "/admin/api/activity",
+	"status":      "/api/status",
 	"server-info": "/admin/api/server-info",
 	"device-info": "/admin/api/device-info",
 }
@@ -139,7 +141,7 @@ func main() {
 	pricesInterval := flag.Duration("prices-interval", 0,
 		"price refresh interval; default 24h")
 	dump := flag.String("dump", "",
-		"print raw pretty JSON for usage|today|stats|activity|server-info|device-info and exit")
+		"print raw pretty JSON for usage|today|stats|activity|status|server-info|device-info and exit")
 	showVersion := flag.Bool("version", false, "print version and exit")
 	flag.Parse()
 
@@ -168,7 +170,7 @@ func main() {
 
 	if *dump != "" {
 		if _, ok := dumpEndpoints[*dump]; !ok {
-			log.Fatalf("unsupported -dump %q (want usage|today|stats|activity|server-info|device-info)", *dump)
+			log.Fatalf("unsupported -dump %q (want usage|today|stats|activity|status|server-info|device-info)", *dump)
 		}
 	}
 	key, err := resolveAdminKey(pick(*keychainService, fc.KeychainService, defaultKeychainService))

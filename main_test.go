@@ -437,6 +437,10 @@ const activityJSON = `{"models":[` +
 	`"hard_bytes":900000,"pressure_level":"ok"},` +
 	`"total_active_requests":2,"total_waiting_requests":1}`
 
+// statusJSON is the golden status fixture: upstream shape (see
+// statusResponse in schemas.go); only version is decoded.
+const statusJSON = `{"status":"ok","version":"0.8.10","models_loaded":2}`
+
 func okResult(target, body string) fetchResult {
 	return fetchResult{target: target, body: []byte(body), status: 200, ok: true}
 }
@@ -448,6 +452,7 @@ func TestRenderGolden(t *testing.T) {
 		okResult(targetUsageToday, fmt.Sprintf(usageJSON, "today")),
 		okResult(targetStatsAlltime, statsJSON),
 		okResult(targetActivity, activityJSON),
+		okResult(targetStatus, statusJSON),
 	}
 	got := render(c, results)
 	if !strings.HasPrefix(got, "# HELP omlx_collector_build_info") {
@@ -478,11 +483,13 @@ func TestRenderDegradedTargets(t *testing.T) {
 		okResult(targetUsageToday, `[]`), // 200, valid JSON, wrong shape: parse failure
 		okResult(targetStatsAlltime, `{"a":1}`),
 		okResult(targetActivity, `{"a":1}`),
+		{target: targetStatus, status: 502},
 	}
 	got := render(c, results)
 	for _, want := range []string{
 		"omlx_target_up{target=\"usage-window\"} 0\n",
 		"omlx_target_up{target=\"usage-today\"} 1\n",
+		"omlx_target_up{target=\"status\"} 0\n",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("body missing %q", want)
@@ -512,16 +519,16 @@ func TestScrapeAllUp(t *testing.T) {
 
 	c := config{base: srv.URL, window: "90d", timeout: 5 * time.Second}
 	results := scrape(context.Background(), c, "testkey")
-	if len(results) != 4 {
-		t.Fatalf("scrape returned %d results, want 4", len(results))
+	if len(results) != 5 {
+		t.Fatalf("scrape returned %d results, want 5", len(results))
 	}
 	for _, res := range results {
 		if !res.ok {
 			t.Errorf("target %s: ok=false, err=%v", res.target, res.err)
 		}
 	}
-	if len(auths) != 4 {
-		t.Fatalf("server saw %d requests, want 4", len(auths))
+	if len(auths) != 5 {
+		t.Fatalf("server saw %d requests, want 5", len(auths))
 	}
 	for _, a := range auths {
 		if a != "Bearer testkey" {

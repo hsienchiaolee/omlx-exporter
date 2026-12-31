@@ -36,7 +36,7 @@ loopback, and exposes Prometheus text-format metrics on `:9101/metrics`.
 | `--prices`           | —                       | provider price poller — the **only external egress**, off by default: `openrouter`                                                                               |
 | `--price-models`     | —                       | comma-separated price slugs to export (required with `--prices`); exact id match, so `:batch`/`:free` variants appear only when listed                           |
 | `--prices-interval`  | `24h`                   | price refresh interval; failures retry on a bounded ladder (1m→5m→15m→1h), then the normal cycle resumes                                                         |
-| `--dump`             | —                       | print raw pretty JSON for `usage\|today\|stats\|activity\|server-info\|device-info` and exit                                                                      |
+| `--dump`             | —                       | print raw pretty JSON for `usage\|today\|stats\|activity\|status\|server-info\|device-info` and exit                                                            |
 | `--version`          | —                       | print version and exit: bare tag (`0.3.1`) for tagged builds, `0.3.1-3-gabc1234` between tags, `dev-<sha>` for stamped dev builds (`deploy.sh`), `dev-dev` from a plain `go build`                                  |
 
 Non-secret settings can live in `~/.config/omlx-exporter/config.json`
@@ -85,6 +85,7 @@ with the `--timeout` budget:
 1. `GET /admin/api/usage?range=<window>` and `GET /admin/api/usage?range=today`
 2. `GET /admin/api/stats?scope=alltime`
 3. `GET /admin/api/activity`
+4. `GET /api/status` (main API, same bearer key; source of the oMLX version label)
 
 ## Metrics
 
@@ -102,7 +103,7 @@ full names sharing the shown prefix/suffix (e.g.
 | Metric                                                                                 | Labels                                                                      | Notes                                                                           |
 |----------------------------------------------------------------------------------------|-----------------------------------------------------------------------------|---------------------------------------------------------------------------------|
 | `omlx_collector_build_info`                                                            | `build`                                                                     | always 1; build = git short SHA at deploy time                                  |
-| `omlx_target_up`                                                                       | `target` = `usage-window` \| `usage-today` \| `stats-alltime` \| `activity` | 1 only on HTTP 200 **and** parseable JSON                                       |
+| `omlx_target_up`                                                                       | `target` = `usage-window` \| `usage-today` \| `stats-alltime` \| `activity` \| `status` | 1 only on HTTP 200 **and** parseable JSON                             |
 | `omlx_usage_history_enabled`                                                           | —                                                                           | from the usage response's `enabled`                                             |
 | `omlx_usage_window_tokens`                                                             | `model`, `kind` = `prompt`\|`completion`\|`cached`, `window`                | `prompt_tokens` **includes** `cached_tokens` (cached is a subset, not additive) |
 | `omlx_usage_window_requests`                                                           | `model`, `window`                                                           |                                                                                 |
@@ -117,7 +118,7 @@ full names sharing the shown prefix/suffix (e.g.
 | `omlx_avg_prefill_tps`, `omlx_avg_generation_tps`                                      | —                                                                           | lifetime means; gauges                                                          |
 | `omlx_cache_efficiency`                                                                | —                                                                           | lifetime percent (`100*cached/prompt`); gauge                                   |
 | `omlx_api_key_set`                                                                     | —                                                                           | 1 when oMLX has an API key configured                                           |
-| `omlx_server_info`                                                                     | `host`, `port`, `engine_*_version`                                          | info metric, always 1                                                           |
+| `omlx_server_info`                                                                     | `version` (oMLX, from `/api/status`; omitted when down), `host`, `port`, `engine_*_version` | info metric, always 1                                                     |
 | `omlx_kv_cache_{hits,misses,evictions,saves,loads,errors}_total`                       | `model`                                                                     | counters: KV-cache activity since server start                                  |
 | `omlx_prefix_cache_{hits,misses}_total`, `omlx_prefix_tokens_saved_total`              | `model`                                                                     | counters; `tokens_saved` = prompt tokens not re-prefilled                       |
 | `omlx_kv_cache_indexed_blocks`, `omlx_kv_cache_hot_bytes`, `omlx_kv_cache_hot_entries` | `model`                                                                     | KV-cache sizes; gauges                                                          |
@@ -156,7 +157,10 @@ envelope, 2026-12) and decoded in
 `schemas.go`, with the counter/gauge classification rule stated there (a field
 is exported as a counter only when captures prove it never decreases between
 scrapes). `server-info` and `device-info` are capture-only: `--dump` records
-their shape, the exporter does not decode them. The documented usage endpoint
+their shape, the exporter does not decode them. `/api/status` is documented
+upstream (statuslines/scripts polling endpoint); only its `version` field is
+decoded (static identity string from `omlx/_version.py`, verified against
+upstream source 2026-12). The documented usage endpoint
 varies in the wild: the `models` field is decoded from both the documented map
 form and the array-of-`{model_id}` form observed live.
 
@@ -165,7 +169,7 @@ deployment host:
 
 ```sh
 ~/.local/bin/omlx-exporter --dump stats > stats.pin.json
-# same for: activity, server-info, device-info, usage, today
+# same for: activity, status, server-info, device-info, usage, today
 ```
 
 With the key in the Keychain nothing else is needed. With the env-file store,

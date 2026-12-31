@@ -82,6 +82,14 @@ type usageAggregate struct {
 // null/absent fields omit their series, never zero. Re-capture after major
 // oMLX upgrades to detect schema drift.
 
+// statusResponse models GET /api/status (the main-API lightweight status
+// endpoint, authenticated with the same main API key). Only the version is
+// decoded: a static identity string (upstream omlx/_version.py, verified
+// against oMLX source 2026-12). Absent/empty version omits the label.
+type statusResponse struct {
+	Version string `json:"version"`
+}
+
 // statsResponse models GET /admin/api/stats?scope=alltime.
 type statsResponse struct {
 	TotalRequests         *int64                `json:"total_requests"`

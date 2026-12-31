@@ -1,5 +1,6 @@
-// Command mock-omlx is a loopback-only mock of oMLX's admin API for the
-// omlx-exporter smoke test (127.0.0.1:18000 by default).
+// Command mock-omlx is a loopback-only mock of oMLX's admin API and main-API
+// status endpoint for the omlx-exporter smoke test (127.0.0.1:18000 by
+// default).
 //
 // Responses are hand-written raw JSON literals, deliberately NOT built from
 // the exporter's Go types, so the fixture stays an independent
@@ -99,6 +100,14 @@ const (
 	activityBody = `{"mock":true,
 	 "note":"pinned fixture: nested envelope captured 2026-12 from live oMLX; values are smoke-pinned contract",
 	 "active_models":{` + activityCore + `}}`
+	statusBody = `{"mock":true,
+	 "note":"pinned fixture: shape from upstream GET /api/status (omlx/server.py); values are smoke-pinned",
+	 "status":"ok","version":"0.8.10","uptime_seconds":3600.5,
+	 "models_discovered":3,"models_loaded":2,"models_loading":0,
+	 "loaded_models":["llama-3.1-70b","gpt-oss-20b"],
+	 "total_requests":4321,"active_requests":2,"waiting_requests":1,
+	 "total_prompt_tokens":1000000,"total_completion_tokens":25000,"total_cached_tokens":900000,
+	 "cache_efficiency":90.5,"avg_prefill_tps":600.5,"avg_generation_tps":40.25}`
 	serverInfoBody = `{"mock":true,"host":"127.0.0.1","port":18000,
 	 "note":"UNDOCUMENTED upstream shape; placeholder for --dump schema pinning",
 	 "aliases":["localhost","127.0.0.1"]}`
@@ -165,6 +174,9 @@ func main() {
 			return
 		}
 		writeJSON(w, http.StatusOK, activityBody)
+	}))
+	mux.HandleFunc("/api/status", requireAuth(func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, http.StatusOK, statusBody)
 	}))
 	mux.HandleFunc("/admin/api/server-info", requireAuth(func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, serverInfoBody)

@@ -150,7 +150,8 @@ func render(c config, results []fetchResult) string {
 	writeSample(b, "omlx_collector_build_info", `build="`+escapeLabelValue(build)+`"`, "1")
 
 	writeHeader(b, "omlx_target_up", "gauge", "1 when the oMLX admin API target returned HTTP 200 with parseable JSON.")
-	for _, target := range []string{targetUsageWindow, targetUsageToday, targetStatsAlltime, targetActivity} {
+	for _, target := range []string{targetUsageWindow, targetUsageToday, targetStatsAlltime,
+		targetActivity, targetStatus} {
 		v := "0"
 		if byTarget[target].ok {
 			v = "1"
@@ -214,9 +215,17 @@ func render(c config, results []fetchResult) string {
 	}
 
 	// Pinned stats/activity metrics (schema mapping documented in schemas.go).
-	// The activity families render from the activity target; when that target
-	// is down, the identical active_models subtree embedded in a healthy
-	// stats response is the fallback.
+	// The status target carries the oMLX version label for server_info; a
+	// down/empty status target just omits that label.
+	var omlxVersion string
+	if r := byTarget[targetStatus]; r.ok {
+		var st statusResponse
+		if err := json.Unmarshal(r.body, &st); err != nil {
+			log.Printf("parse %s: %v", r.target, err)
+		} else {
+			omlxVersion = st.Version
+		}
+	}
 	var st *statsResponse
 	if r := byTarget[targetStatsAlltime]; r.ok {
 		var s statsResponse
@@ -224,9 +233,12 @@ func render(c config, results []fetchResult) string {
 			log.Printf("parse %s: %v", r.target, err)
 		} else {
 			st = &s
-			renderStats(b, st)
+			renderStats(b, st, omlxVersion)
 		}
 	}
+	// The activity families render from the activity target; when that target
+	// is down, the identical active_models subtree embedded in a healthy
+	// stats response is the fallback.
 	if r := byTarget[targetActivity]; r.ok {
 		var a activityResponse
 		if err := json.Unmarshal(r.body, &a); err != nil {
@@ -293,7 +305,7 @@ const (
 	helpAvgGenerationTPS = "Lifetime mean generation throughput (tokens/s). GAUGE: lifetime mean; never use increase()."
 	helpCacheEfficiency  = "Lifetime cache efficiency in percent (100*cached/prompt). GAUGE."
 	helpAPIKeySet        = "1 when oMLX has an API key configured."
-	helpServerInfo       = "Server identity and engine versions as labels; value is always 1."
+	helpServerInfo       = "Server identity (oMLX version, host, port) and engine versions as labels; value is always 1."
 	helpKVHits           = "KV-cache lookup hits per model. " + counterResets
 	helpKVMisses         = "KV-cache lookup misses per model. " + counterResets
 	helpKVEvictions      = "KV-cache evictions per model. " + counterResets
@@ -386,9 +398,13 @@ var statsScalars = []struct {
 }
 
 // serverInfoLabels builds the server_info label set; empty result omits the
-// sample. Unknown engines are skipped (bounded label set, see schemas.go).
-func serverInfoLabels(st *statsResponse) string {
+// sample. version comes from the status target (empty omits the label).
+// Unknown engines are skipped (bounded label set, see schemas.go).
+func serverInfoLabels(st *statsResponse, version string) string {
 	var parts []string
+	if version != "" {
+		parts = append(parts, `version="`+escapeLabelValue(version)+`"`)
+	}
 	if st.Host != "" {
 		parts = append(parts, `host="`+escapeLabelValue(st.Host)+`"`)
 	}
@@ -456,7 +472,7 @@ func sortedUnique[T interface{ modelID() string }](ms []T) []T {
 
 // renderStats emits the stats-target families: lifetime scalars, server_info,
 // and the per-model KV-cache families.
-func renderStats(b *bytes.Buffer, st *statsResponse) {
+func renderStats(b *bytes.Buffer, st *statsResponse, version string) {
 	s := &sampleSet{}
 	for _, m := range statsScalars {
 		labels := ""
@@ -466,7 +482,7 @@ func renderStats(b *bytes.Buffer, st *statsResponse) {
 		v, ok := m.pick(st)
 		s.add(m.name, m.typ, m.help, labels, v, ok)
 	}
-	if labels := serverInfoLabels(st); labels != "" {
+	if labels := serverInfoLabels(st, version); labels != "" {
 		s.add("omlx_server_info", "gauge", helpServerInfo, labels, "1", true)
 	}
 	if st.RuntimeCache != nil {

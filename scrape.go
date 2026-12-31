@@ -1,7 +1,8 @@
 package main
 
 // Scraping: one bounded, concurrent fan-out over loopback to the oMLX admin
-// API; results keep a fixed order for deterministic rendering.
+// API and main-API status endpoint; results keep a fixed order for
+// deterministic rendering.
 
 import (
 	"context"
@@ -29,6 +30,7 @@ func (c config) endpoints() map[string]string {
 		targetUsageToday:   c.base + "/admin/api/usage?range=today",
 		targetStatsAlltime: c.base + "/admin/api/stats?scope=alltime",
 		targetActivity:     c.base + "/admin/api/activity",
+		targetStatus:       c.base + "/api/status",
 	}
 }
 
@@ -89,10 +91,10 @@ func fetch(ctx context.Context, client *http.Client, key, label, endpoint string
 	return res
 }
 
-// scrape fans out all four endpoints concurrently under one timeout and
+// scrape fans out all five endpoints concurrently under one timeout and
 // returns them in fixed order.
 func scrape(ctx context.Context, c config, key string) []fetchResult {
-	order := []string{targetUsageWindow, targetUsageToday, targetStatsAlltime, targetActivity}
+	order := []string{targetUsageWindow, targetUsageToday, targetStatsAlltime, targetActivity, targetStatus}
 	endpoints := c.endpoints()
 	results := make([]fetchResult, len(order))
 	client := c.httpClient()
